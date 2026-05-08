@@ -135,6 +135,7 @@ GET /api/home
 ```text
 GET /api/cards/:id
 GET /api/search?q=关键词
+GET /api/digest
 ```
 
 搜索接口建议返回：
@@ -191,6 +192,20 @@ GET /api/cards/weibo%3Ataobao-free-order
 
 基于当前 Card 做关键词检索，返回结果卡片和规则版 `ai_summary`。后续接模型时，AI 总结仍只基于检索结果生成。
 
+返回中同时包含 `ai_prompt`，用于后端后续调用真实模型生成搜索聚合总结。
+
+### `GET /api/digest`
+
+固定推送/日报摘要接口。返回按热度排序的候选卡片和 `scheduled_digest` prompt。
+
+支持轻量过滤：
+
+```text
+GET /api/digest?category=ai&limit=10
+```
+
+该接口用于固定推送，不是前端聊天入口。
+
 ### `POST /api/ingest/cards`
 
 东京采集器推送 Card 数据到国内后端。
@@ -211,6 +226,123 @@ GET /api/cards/weibo%3Ataobao-free-order
 
 生产环境必须设置并校验 `INGEST_TOKEN`。开发环境未设置 token 时允许本地调试。
 
+## AI 接入约定
+
+AI Key 只放后端，不进入前端。建议环境变量：
+
+```text
+AI_PROVIDER=
+AI_MODEL=
+AI_API_KEY=
+AI_SUMMARY_CACHE_TTL_SECONDS=3600
+```
+
+如果后续接多个模型，可再扩展为：
+
+```text
+OPENAI_API_KEY=
+DEEPSEEK_API_KEY=
+QWEN_API_KEY=
+AI_DEFAULT_PROVIDER=
+AI_DEFAULT_MODEL=
+```
+
+### Prompt 模式
+
+当前后端先返回 `ai_prompt`，后续接入真实模型时，后端使用这些 prompt 调模型并缓存结果。
+
+| mode | 触发场景 | 目标 |
+|---|---|---|
+| `hotspot_detail` | 用户进入热点详情页 | 分析单个热点：是什么、为什么热、观点、风险、机会、相关卡片。 |
+| `search_aggregate` | 用户提交搜索 | 聚合多个搜索结果：共同主题、主要发现、风险、推荐继续看的卡片。 |
+| `scheduled_digest` | 固定推送/日报 | 生成推送标题、摘要、重点热点、风险、机会和行动建议。 |
+
+### 热点详情总结结构
+
+详情页右侧 AI 总结建议输出：
+
+```json
+{
+  "what": "这件事是什么",
+  "why_hot": "为什么热",
+  "sentiment": "positive / neutral / negative / mixed / unknown",
+  "main_points": [],
+  "risk": "",
+  "opportunity": "",
+  "recommended_card_ids": [],
+  "confidence": "low / medium / high"
+}
+```
+
+### 搜索聚合总结结构
+
+搜索页右侧 AI 总结建议输出：
+
+```json
+{
+  "what": "这个关键词相关的热点整体在讲什么",
+  "why_hot": "共同驱动因素",
+  "topic_clusters": [
+    {
+      "name": "聚类名称",
+      "summary": "共同主题",
+      "card_ids": []
+    }
+  ],
+  "main_points": [],
+  "risk": "",
+  "recommended_card_ids": [],
+  "missing_info": "",
+  "confidence": "low / medium / high"
+}
+```
+
+### 固定推送总结结构
+
+固定推送/日报建议输出：
+
+```json
+{
+  "headline": "一句话推送标题",
+  "summary": "本轮推送摘要",
+  "top_items": [
+    {
+      "card_id": "卡片 id",
+      "reason": "为什么值得推送"
+    }
+  ],
+  "risks": [],
+  "opportunities": [],
+  "action_hint": "",
+  "confidence": "low / medium / high"
+}
+```
+
+## 刷新与缓存约定
+
+前端刷新页面时只读取后端缓存好的结果，不触发平台采集。
+
+推荐节奏：
+
+| 数据 | 建议频率 |
+|---|---|
+| 微博热搜、知乎热榜 | 5-10 分钟 |
+| 东方财富快讯、36氪快讯 | 5-15 分钟 |
+| 财经/科技文章 | 15-30 分钟 |
+| B 站热门、豆瓣热门 | 30-60 分钟 |
+| GitHub、Hugging Face、Hacker News | 30-60 分钟 |
+| arXiv、官方博客 | 2-6 小时 |
+
+第一版可以简化为：
+
+```text
+每 10 分钟刷新国内热点
+每 30 分钟由东京服务器刷新 AI 外网热点
+前端每次打开只读最新结果
+```
+
+AI 总结也应缓存：新热点入库后生成一次，详情页读取已生成结果；搜索总结可以按 query + card ids 做短期缓存。
+
 ## 前后端边界
 
 | 后端负责 | 前端负责 |
@@ -222,4 +354,3 @@ GET /api/cards/weibo%3Ataobao-free-order
 | 搜索检索和 AI 摘要生成 | 搜索框输入和结果页展示 |
 
 前端可以做轻量筛选和排序，但跨平台核心排序以后端 `hot_score` 为准。
-

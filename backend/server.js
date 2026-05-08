@@ -9,6 +9,11 @@ const {
   saveCards,
   searchCards,
 } = require("./lib/cards");
+const {
+  buildDigestPrompt,
+  buildHotspotDetailPrompt,
+  buildSearchAggregatePrompt,
+} = require("./lib/prompts");
 
 const PORT = Number(process.env.BACKEND_PORT || process.env.PORT || 8000);
 const CORS_ORIGIN = process.env.CORS_ORIGIN || "*";
@@ -81,7 +86,11 @@ function createServer() {
           .filter((item) => item.category === card.category || item.source === card.source)
           .slice(0, 8);
 
-        sendJson(res, 200, { card, related_cards });
+        sendJson(res, 200, {
+          card,
+          related_cards,
+          ai_prompt: buildHotspotDetailPrompt(card, related_cards),
+        });
         return;
       }
 
@@ -93,6 +102,27 @@ function createServer() {
         sendJson(res, 200, {
           query,
           ...result,
+          ai_prompt: buildSearchAggregatePrompt(query, result.cards),
+        });
+        return;
+      }
+
+      if (route === "GET /api/digest") {
+        const { cards } = loadCards();
+        const filtered = filterCards(cards, {
+          category: url.searchParams.get("category"),
+          type: url.searchParams.get("type"),
+          source: url.searchParams.get("source"),
+        });
+        const digestCards = limitCards(filtered, url.searchParams.get("limit") || 10);
+
+        sendJson(res, 200, {
+          scope: url.searchParams.get("category") || "all",
+          cards: digestCards,
+          ai_prompt: buildDigestPrompt(digestCards, {
+            scope: url.searchParams.get("category") || "全站",
+            audience: url.searchParams.get("audience") || "项目成员",
+          }),
         });
         return;
       }
@@ -193,4 +223,3 @@ if (require.main === module) {
 }
 
 module.exports = { createServer };
-

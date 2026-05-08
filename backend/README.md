@@ -31,6 +31,7 @@ GET /api/cards/today
 GET /api/home
 GET /api/cards/:id
 GET /api/search?q=关键词
+GET /api/digest
 POST /api/ingest/cards
 ```
 
@@ -45,6 +46,31 @@ POST /api/ingest/cards
 ```
 
 第一版可先用 `shared/examples/cards_today.json` 作为数据源。东京采集器跑通后，通过 `POST /api/ingest/cards` 推送最新 Card，后端会保存到 `backend/data/cards_today.json`。
+
+## AI 总结
+
+第一版先返回 `ai_prompt`，后续接入真实模型时由后端调用模型，前端不接触任何 API Key。
+
+当前三种 prompt：
+
+| mode | 用途 |
+|---|---|
+| `hotspot_detail` | 用户进入单个热点详情页时，解释这个热点是什么、为什么热、风险和机会。 |
+| `search_aggregate` | 用户搜索后，基于搜索结果集合做聚合总结。 |
+| `scheduled_digest` | 固定推送/日报摘要，挑出最值得关注的热点。 |
+
+原则：AI 是解释层，不是自由聊天入口；AI 只能基于后端提供的卡片数据总结。
+
+## 刷新策略
+
+前端刷新页面时只读取后端缓存数据，不触发全网采集。
+
+建议第一版节奏：
+
+- 国内热点源：每 10 分钟采集一次。
+- AI 外网热点：每 30 分钟由东京服务器采集一次。
+- 前端：打开页面或手动刷新时读取 `/api/home`、`/api/cards/today`。
+- AI 总结：新热点入库后生成或按需生成，并尽量缓存，避免每次点击都重新调用模型。
 
 ## 推送示例
 
@@ -62,4 +88,3 @@ curl -X POST http://localhost:8000/api/ingest/cards \
 ```bash
 npm test
 ```
-

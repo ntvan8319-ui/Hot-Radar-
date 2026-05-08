@@ -58,6 +58,7 @@ GET /api/cards/today
 GET /api/home
 GET /api/cards/:id
 GET /api/search?q=关键词
+GET /api/digest
 POST /api/ingest/cards
 ```
 
@@ -66,4 +67,3 @@ POST /api/ingest/cards
 - 不提交真实 `.env`。
 - 不提交 API Key、Token、Cookie、密码、私钥。
 - `.env.example` 只放变量名和说明。
-

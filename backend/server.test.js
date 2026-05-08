@@ -6,6 +6,11 @@ const {
   normalizeCards,
   searchCards,
 } = require("./lib/cards");
+const {
+  buildDigestPrompt,
+  buildHotspotDetailPrompt,
+  buildSearchAggregatePrompt,
+} = require("./lib/prompts");
 
 const sampleCards = [
   {
@@ -63,3 +68,16 @@ test("searchCards finds related cards and builds a summary", () => {
   assert.ok(result.ai_summary.what.includes("DeepSeek"));
 });
 
+test("AI prompt builders return separate modes", () => {
+  const { cards } = normalizeCards(sampleCards);
+  const detailPrompt = buildHotspotDetailPrompt(cards[0], cards.slice(1));
+  const searchPrompt = buildSearchAggregatePrompt("DeepSeek", cards);
+  const digestPrompt = buildDigestPrompt(cards, { scope: "AI" });
+
+  assert.equal(detailPrompt.mode, "hotspot_detail");
+  assert.equal(searchPrompt.mode, "search_aggregate");
+  assert.equal(digestPrompt.mode, "scheduled_digest");
+  assert.ok(detailPrompt.user.includes(cards[0].id));
+  assert.ok(searchPrompt.user.includes("DeepSeek"));
+  assert.ok(digestPrompt.expected_output_schema.headline);
+});
