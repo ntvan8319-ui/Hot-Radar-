@@ -1,0 +1,90 @@
+[
+  {
+    "id": "weibo:taobao-free-order",
+    "type": "topic",
+    "category": "society",
+    "source": "weibo",
+    "title": "淘宝免单",
+    "summary": "微博热搜榜高位话题，讨论集中在活动规则、中奖反馈和平台营销。",
+    "url": "https://s.weibo.com/weibo?q=%E6%B7%98%E5%AE%9D%E5%85%8D%E5%8D%95",
+    "published_at": "2026-05-08T10:00:00+08:00",
+    "rank": 1,
+    "hot_score": 92.4,
+    "metrics": {
+      "views": null,
+      "likes": null,
+      "comments": null,
+      "shares": null,
+      "hot": 16505813
+    },
+    "tags": ["热搜", "电商", "活动"],
+    "detail": {
+      "what": "淘宝免单活动在微博形成集中讨论。",
+      "why_hot": "活动机制带来强参与感，用户集中讨论中奖概率和规则。",
+      "main_points": ["活动规则是否透明", "用户中奖反馈", "平台营销效果"],
+      "risk": "可能出现虚假中奖、规则争议等负面反馈。",
+      "opportunity": "适合做营销案例分析和活动复盘。"
+    },
+    "raw": {}
+  },
+  {
+    "id": "bilibili:BV1tbRhBKEWb",
+    "type": "media",
+    "category": "entertainment",
+    "source": "bilibili",
+    "title": "《鸣潮》×《赛博朋克：边缘行者》联动预告",
+    "summary": "游戏联动预告视频在 B 站快速传播，播放、点赞和分享数据较高。",
+    "url": "https://www.bilibili.com/video/BV1tbRhBKEWb",
+    "published_at": "2026-05-08T10:00:00+08:00",
+    "rank": 1,
+    "hot_score": 89.7,
+    "metrics": {
+      "views": 1031860,
+      "likes": 79215,
+      "comments": 16960,
+      "shares": 96637,
+      "hot": null
+    },
+    "tags": ["视频", "游戏", "联动"],
+    "detail": {
+      "what": "B 站热门视频，内容为游戏与动画 IP 的联动预告。",
+      "why_hot": "强 IP 联动叠加玩家社区传播，带来高分享和高评论。",
+      "main_points": ["联动内容期待值高", "粉丝二创和讨论活跃"],
+      "risk": "如果正式内容不及预期，可能产生反噬舆情。",
+      "opportunity": "适合观察游戏社区传播节奏和联动营销效果。"
+    },
+    "raw": {}
+  },
+  {
+    "id": "github:example-ai-repo",
+    "type": "repo",
+    "category": "ai",
+    "source": "github",
+    "title": "example-ai-repo",
+    "summary": "一个用于演示 AI 板块的开源项目卡片，后续由 GitHub Search API 替换为真实数据。",
+    "url": "https://github.com/example/example-ai-repo",
+    "published_at": "2026-05-08T10:00:00+08:00",
+    "rank": 1,
+    "hot_score": 81.2,
+    "metrics": {
+      "views": null,
+      "likes": null,
+      "comments": null,
+      "shares": null,
+      "hot": null,
+      "stars": 12000,
+      "forks": 860,
+      "stars_delta_24h": 450
+    },
+    "tags": ["AI", "开源项目", "Agent"],
+    "detail": {
+      "what": "一个 AI 开源项目趋势卡片示例。",
+      "why_hot": "24 小时 star 增长较快，可能被社区集中讨论。",
+      "main_points": ["项目定位清晰", "增长速度高于存量热度"],
+      "risk": "需要验证 README、license 和实际可用性。",
+      "opportunity": "适合进入 AI 板块今日热卡。"
+    },
+    "raw": {}
+  }
+]
+
