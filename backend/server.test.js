@@ -1,0 +1,65 @@
+const assert = require("node:assert/strict");
+const test = require("node:test");
+
+const {
+  buildHome,
+  normalizeCards,
+  searchCards,
+} = require("./lib/cards");
+
+const sampleCards = [
+  {
+    id: "weibo:sample",
+    type: "topic",
+    category: "society",
+    source: "weibo",
+    title: "淘宝免单",
+    summary: "电商活动热搜",
+    url: "https://example.com/weibo",
+    published_at: "2026-05-08T10:00:00+08:00",
+    hot_score: 90,
+    metrics: { hot: 1000 },
+    detail: {},
+  },
+  {
+    id: "github:sample",
+    type: "repo",
+    category: "ai",
+    source: "github",
+    title: "DeepSeek Agent Repo",
+    summary: "AI agent project",
+    url: "https://example.com/github",
+    published_at: "2026-05-08T09:00:00+08:00",
+    hot_score: 80,
+    metrics: { stars: 1200 },
+    detail: {},
+  },
+];
+
+test("normalizeCards validates and sorts cards", () => {
+  const { cards, errors } = normalizeCards(sampleCards);
+
+  assert.equal(errors.length, 0);
+  assert.equal(cards.length, 2);
+  assert.equal(cards[0].id, "weibo:sample");
+});
+
+test("buildHome returns top cards and category rankings", () => {
+  const { cards } = normalizeCards(sampleCards);
+  const home = buildHome(cards, new Date("2026-05-08T12:00:00+08:00"));
+
+  assert.equal(home.top_cards.length, 2);
+  assert.equal(home.category_rankings.length, 2);
+  assert.equal(home.metrics.total_cards, 2);
+  assert.equal(home.trend.length, 24);
+});
+
+test("searchCards finds related cards and builds a summary", () => {
+  const { cards } = normalizeCards(sampleCards);
+  const result = searchCards(cards, "DeepSeek", 10);
+
+  assert.equal(result.cards.length, 1);
+  assert.equal(result.cards[0].id, "github:sample");
+  assert.ok(result.ai_summary.what.includes("DeepSeek"));
+});
+

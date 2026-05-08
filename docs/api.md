@@ -70,7 +70,33 @@
 | `tags` | 否 | 展示标签，例如“热搜”“高风险”“AI”“视频”。 |
 | `raw` | 否 | 原始数据备份，前端一般不用，主要给后端调试。 |
 
+## type 类型
+
+| type | 用途 | 例子 |
+|---|---|---|
+| `article` | 新闻/文章 | 新浪财经文章、36氪热榜文章、虎嗅 RSS |
+| `brief` | 快讯/短消息 | 东方财富 724 快讯、36氪快讯 |
+| `topic` | 热点主题/信号 | 微博热搜、同花顺热股榜 |
+| `qa` | 问答型内容 | 知乎热榜问题 |
+| `media` | 视频、影视、音频等 | B 站热门视频、豆瓣电影/剧集 |
+| `paper` | 论文/预印本 | arXiv AI 论文 |
+| `repo` | 开源项目 | GitHub AI 项目 |
+| `model` | AI 模型/数据集/Space | Hugging Face 模型 |
+| `discussion` | 社区讨论 | Hacker News AI 讨论 |
+
+## category 类型
+
+| category | 说明 |
+|---|---|
+| `finance` | 财经 |
+| `tech` | 科技 |
+| `society` | 社会 |
+| `entertainment` | 娱乐 |
+| `ai` | AI |
+
 ## 接口发布顺序
+
+当前国内后端已经按此顺序实现第一版接口。
 
 ### 第一阶段：统一卡片数据
 
@@ -128,6 +154,62 @@ GET /api/search?q=关键词
 ```
 
 AI 总结只基于检索到的卡片生成，不作为自由聊天入口。
+
+## 国内后端接口说明
+
+### `GET /health`
+
+健康检查。
+
+### `GET /api/cards/today`
+
+返回当天所有标准 `Card`。支持轻量过滤：
+
+```text
+GET /api/cards/today?category=ai&type=repo&source=github&limit=10
+```
+
+### `GET /api/home`
+
+返回主页聚合数据：
+
+- `metrics`
+- `top_cards`
+- `category_rankings`
+- `source_distribution`
+- `trend`
+
+### `GET /api/cards/:id`
+
+返回单条卡片详情和相关卡片。`id` 需要 URL encode，例如：
+
+```text
+GET /api/cards/weibo%3Ataobao-free-order
+```
+
+### `GET /api/search?q=关键词`
+
+基于当前 Card 做关键词检索，返回结果卡片和规则版 `ai_summary`。后续接模型时，AI 总结仍只基于检索结果生成。
+
+### `POST /api/ingest/cards`
+
+东京采集器推送 Card 数据到国内后端。
+
+请求体可以是数组：
+
+```json
+[]
+```
+
+也可以是：
+
+```json
+{
+  "cards": []
+}
+```
+
+生产环境必须设置并校验 `INGEST_TOKEN`。开发环境未设置 token 时允许本地调试。
 
 ## 前后端边界
 

@@ -1,0 +1,15 @@
+{
+  "name": "hot-radar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Public opinion and hot topic analysis prototype.",
+  "scripts": {
+    "dev": "node backend/server.js",
+    "start": "node backend/server.js",
+    "test": "node --test backend/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
+

@@ -31,6 +31,6 @@ Thumbs.db
 # Runtime data
 data/raw/
 data/cache/
+backend/data/
 *.sqlite
 *.db
-

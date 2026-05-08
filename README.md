@@ -33,18 +33,32 @@ hot-radar/
 
 ## 第一阶段目标
 
-1. 后端先生成 `shared/examples/cards_today.json`。
+1. 后端先生成或读取 `shared/examples/cards_today.json`。
 2. 前端先读取 mock JSON，把页面做成数据驱动。
-3. 后端再提供 `/api/cards/today` 和 `/api/home`。
+3. 后端提供 `/api/cards/today` 和 `/api/home`。
 4. 最后补 `/api/cards/:id`、`/api/search?q=关键词` 和 AI 总结。
+
+## 本地运行后端
+
+```bash
+npm run dev
+```
+
+默认地址：
+
+```text
+http://localhost:8000
+```
 
 ## 核心接口顺序
 
 ```text
+GET /health
 GET /api/cards/today
 GET /api/home
 GET /api/cards/:id
 GET /api/search?q=关键词
+POST /api/ingest/cards
 ```
 
 ## 安全约定
@@ -52,3 +66,4 @@ GET /api/search?q=关键词
 - 不提交真实 `.env`。
 - 不提交 API Key、Token、Cookie、密码、私钥。
 - `.env.example` 只放变量名和说明。
+
