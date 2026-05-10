@@ -136,6 +136,8 @@ GET /api/home
 GET /api/cards/:id
 GET /api/search?q=关键词
 GET /api/digest
+GET /api/sources
+POST /api/collect
 ```
 
 搜索接口建议返回：
@@ -225,6 +227,44 @@ GET /api/digest?category=ai&limit=10
 ```
 
 生产环境必须设置并校验 `INGEST_TOKEN`。开发环境未设置 token 时允许本地调试。
+
+### `GET /api/sources`
+
+返回当前后端内置的采集器列表，例如：
+
+```json
+{
+  "sources": [
+    {
+      "id": "weibo-hot-search",
+      "name": "微博热搜",
+      "category": "society",
+      "source": "weibo",
+      "defaultEnabled": true
+    }
+  ]
+}
+```
+
+### `POST /api/collect`
+
+手动触发国内后端采集器。生产环境必须设置并校验 `INGEST_TOKEN`。
+
+请求体示例：
+
+```json
+{
+  "sources": ["weibo-hot-search", "bilibili-popular"],
+  "limit": 20,
+  "dry_run": true
+}
+```
+
+说明：
+
+- `dry_run: true` 只返回采集和合并结果，不写入 `backend/data/cards_today.json`。
+- `sources` 不传时使用默认启用的采集器。
+- 单个源失败不会导致整个采集失败，失败信息放在 `source_results`。
 
 ## AI 接入约定
 

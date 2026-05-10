@@ -88,3 +88,41 @@ curl -X POST http://localhost:8000/api/ingest/cards \
 ```bash
 npm test
 ```
+
+## 采集器
+
+当前先接了两个不需要登录的样板源：
+
+| adapter id | 来源 | 输出类型 |
+|---|---|---|
+| `weibo-hot-search` | 微博热搜 | `topic` |
+| `bilibili-popular` | B站热门 | `media` |
+
+查看可用采集器：
+
+```bash
+npm run collect -- --list
+```
+
+试跑但不保存：
+
+```bash
+npm run collect -- --dry-run --limit=10
+```
+
+只采某个源：
+
+```bash
+npm run collect -- --source=weibo-hot-search --limit=20
+```
+
+不带 `--dry-run` 时，采集结果会和现有 Card 按 `id` 合并，并保存到 `backend/data/cards_today.json`。这个目录已经在 `.gitignore` 中，不会上传运行时数据。
+
+也可以通过接口手动触发：
+
+```text
+GET /api/sources
+POST /api/collect
+```
+
+生产环境里 `POST /api/collect` 和 `POST /api/ingest/cards` 一样需要 `INGEST_TOKEN`。

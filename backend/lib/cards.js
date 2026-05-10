@@ -183,6 +183,37 @@ function saveCards(cards) {
   return { cards: normalizedCards, filePath };
 }
 
+function mergeCards(existingInputs, incomingInputs) {
+  const existing = normalizeCards(existingInputs);
+  const incoming = normalizeCards(incomingInputs);
+  const byId = new Map(existing.cards.map((card) => [card.id, card]));
+  let inserted = 0;
+  let updated = 0;
+
+  for (const card of incoming.cards) {
+    if (byId.has(card.id)) {
+      updated += 1;
+    } else {
+      inserted += 1;
+    }
+    byId.set(card.id, card);
+  }
+
+  const cards = sortCards([...byId.values()]);
+
+  return {
+    cards,
+    errors: [...existing.errors, ...incoming.errors],
+    stats: {
+      existing: existing.cards.length,
+      incoming: incoming.cards.length,
+      inserted,
+      updated,
+      total: cards.length,
+    },
+  };
+}
+
 function filterCards(cards, filters = {}) {
   return cards.filter((card) => {
     if (filters.category && card.category !== filters.category) return false;
@@ -437,6 +468,7 @@ module.exports = {
   normalizeCards,
   loadCards,
   saveCards,
+  mergeCards,
   filterCards,
   limitCards,
   sortCards,
@@ -445,4 +477,3 @@ module.exports = {
   getCardsDataPath,
   getWritableCardsPath,
 };
-

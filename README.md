@@ -50,6 +50,14 @@ npm run dev
 http://localhost:8000
 ```
 
+## 手动运行采集器
+
+```bash
+npm run collect -- --dry-run --limit=10
+```
+
+去掉 `--dry-run` 后会把采集到的 Card 合并保存到 `backend/data/cards_today.json`。
+
 ## 核心接口顺序
 
 ```text
@@ -59,6 +67,8 @@ GET /api/home
 GET /api/cards/:id
 GET /api/search?q=关键词
 GET /api/digest
+GET /api/sources
+POST /api/collect
 POST /api/ingest/cards
 ```
 

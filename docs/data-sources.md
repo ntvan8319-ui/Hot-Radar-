@@ -46,3 +46,17 @@ AI 板块不建议让国内服务器直接抓外网信息。推荐：
 
 第一版优先接 GitHub、Hugging Face、Hacker News，再补 arXiv 和官方博客/RSS。
 
+## 当前已落地的采集器
+
+| adapter id | 来源 | 板块 | 类型 | 说明 |
+|---|---|---|---|---|
+| `weibo-hot-search` | 微博热搜 | 社会 | `topic` | 榜单信号，不是文章；详情页应作为主题信号解释，再关联其他内容。 |
+| `bilibili-popular` | B站热门 | 娱乐 | `media` | 视频热度内容，指标包括播放、点赞、评论、分享等。 |
+
+采集器运行命令：
+
+```bash
+npm run collect -- --dry-run --limit=10
+```
+
+后续新增财经、科技源时，优先照 `backend/lib/collectors` 的 adapter 结构扩展：抓取原始数据 -> 映射成统一 Card -> 由后端合并保存。

@@ -4,6 +4,7 @@
   "private": true,
   "description": "Public opinion and hot topic analysis prototype.",
   "scripts": {
+    "collect": "node backend/collect.js",
     "dev": "node backend/server.js",
     "start": "node backend/server.js",
     "test": "node --test backend/*.test.js"
@@ -12,4 +13,3 @@
     "node": ">=20"
   }
 }
-

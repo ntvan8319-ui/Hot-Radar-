@@ -6,6 +6,7 @@ const {
   filterCards,
   limitCards,
   loadCards,
+  mergeCards,
   saveCards,
   searchCards,
 } = require("./lib/cards");
@@ -14,6 +15,10 @@ const {
   buildHotspotDetailPrompt,
   buildSearchAggregatePrompt,
 } = require("./lib/prompts");
+const {
+  collectSources,
+  listSourceAdapters,
+} = require("./lib/collectors");
 
 const PORT = Number(process.env.BACKEND_PORT || process.env.PORT || 8000);
 const CORS_ORIGIN = process.env.CORS_ORIGIN || "*";
@@ -64,6 +69,13 @@ function createServer() {
           ...buildHome(cards),
           data_file: filePath,
           validation_errors: errors,
+        });
+        return;
+      }
+
+      if (route === "GET /api/sources") {
+        sendJson(res, 200, {
+          sources: listSourceAdapters(),
         });
         return;
       }
@@ -123,6 +135,36 @@ function createServer() {
             scope: url.searchParams.get("category") || "全站",
             audience: url.searchParams.get("audience") || "项目成员",
           }),
+        });
+        return;
+      }
+
+      if (route === "POST /api/collect") {
+        if (!isIngestAuthorized(req)) {
+          sendJson(res, 401, {
+            error: "UNAUTHORIZED",
+            message: "Missing or invalid ingest token.",
+          });
+          return;
+        }
+
+        const body = await readJsonBody(req);
+        const collection = await collectSources({
+          sourceIds: parseSourceIds(body.sources || body.source),
+          limit: body.limit,
+        });
+        const existing = loadCards();
+        const merged = mergeCards(existing.cards, collection.cards);
+        const dryRun = Boolean(body.dry_run);
+        const saved = dryRun ? null : saveCards(merged.cards);
+
+        sendJson(res, 200, {
+          ok: collection.source_results.some((item) => item.ok),
+          dry_run: dryRun,
+          data_file: saved ? saved.filePath : existing.filePath,
+          collected_count: collection.cards.length,
+          merge: merged.stats,
+          source_results: collection.source_results,
         });
         return;
       }
@@ -195,6 +237,15 @@ function isIngestAuthorized(req) {
   const headerToken = req.headers["x-ingest-token"] || "";
 
   return Boolean(INGEST_TOKEN) && (bearer === INGEST_TOKEN || headerToken === INGEST_TOKEN);
+}
+
+function parseSourceIds(value) {
+  if (Array.isArray(value)) return value.map(String).map((item) => item.trim()).filter(Boolean);
+  if (!value) return [];
+  return String(value)
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
 }
 
 async function readJsonBody(req) {
