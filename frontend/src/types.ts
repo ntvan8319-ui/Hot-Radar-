@@ -1,0 +1,194 @@
+export type ContentCategory = 'finance' | 'tech' | 'society' | 'entertainment' | 'ai';
+export type ContentType =
+  | 'article'
+  | 'brief'
+  | 'topic'
+  | 'qa'
+  | 'media'
+  | 'paper'
+  | 'repo'
+  | 'model'
+  | 'discussion';
+
+export interface HotspotMetrics {
+  views?: number | null;
+  likes?: number | null;
+  comments?: number | null;
+  shares?: number | null;
+  hot?: number | null;
+  stars?: number | null;
+  forks?: number | null;
+  stars_delta_24h?: number | null;
+  [key: string]: number | null | undefined;
+}
+
+export interface HotspotDetail {
+  what?: string;
+  why_hot?: string;
+  main_points?: string[];
+  risk?: string;
+  opportunity?: string;
+  [key: string]: unknown;
+}
+
+export interface HotspotItem {
+  id: string;
+  type: ContentType;
+  category: ContentCategory;
+  source: string;
+  title: string;
+  summary: string;
+  url: string;
+  published_at: string;
+  rank?: number | null;
+  hot_score: number;
+  metrics: HotspotMetrics;
+  tags: string[];
+  detail: HotspotDetail;
+  raw?: Record<string, unknown>;
+}
+
+export interface HomeMetrics {
+  total_cards: number;
+  total_hot_score: number;
+  average_hot_score: number;
+  max_hot_score: number;
+  categories: number;
+  sources: number;
+  updated_at: string;
+}
+
+export interface CategoryRanking {
+  category: ContentCategory;
+  label?: string;
+  count: number;
+  hot_score: number;
+  average_hot_score: number;
+  top_card_ids: string[];
+  top_cards: HotspotItem[];
+  rank: number;
+}
+
+export interface SourceDistribution {
+  source: string;
+  count: number;
+  hot_score: number;
+  percentage: number;
+}
+
+export interface TrendPoint {
+  time: string;
+  count: number;
+  hot_score: number;
+}
+
+export interface HomeResponse {
+  generated_at: string;
+  metrics: HomeMetrics;
+  top_cards: HotspotItem[];
+  category_rankings: CategoryRanking[];
+  source_distribution: SourceDistribution[];
+  trend: TrendPoint[];
+  data_file?: string;
+  validation_errors?: unknown[];
+}
+
+export interface CardsResponse {
+  count: number;
+  cards: HotspotItem[];
+  data_file?: string;
+  validation_errors?: unknown[];
+}
+
+export interface AiSummary {
+  what?: string;
+  why_hot?: string;
+  main_points?: string[];
+  risk?: string;
+  recommended_card_ids?: string[];
+}
+
+export interface CardDetailResponse {
+  card: HotspotItem;
+  related_cards: HotspotItem[];
+  ai_prompt?: unknown;
+}
+
+export interface SearchResponse {
+  query: string;
+  cards: HotspotItem[];
+  ai_summary: AiSummary;
+  ai_prompt?: unknown;
+}
+
+export interface DigestResponse {
+  scope: string;
+  cards: HotspotItem[];
+  ai_prompt?: unknown;
+}
+
+export interface SourceAdapter {
+  id: string;
+  name: string;
+  category: ContentCategory;
+  source: string;
+  defaultEnabled: boolean;
+}
+
+export interface SourcesResponse {
+  sources: SourceAdapter[];
+}
+
+export const CATEGORY_LABELS: Record<ContentCategory, string> = {
+  finance: '财经',
+  tech: '科技',
+  society: '社会',
+  entertainment: '娱乐',
+  ai: 'AI',
+};
+
+export const TYPE_LABELS: Record<ContentType, string> = {
+  article: '文章',
+  brief: '快讯',
+  topic: '主题',
+  qa: '问答',
+  media: '媒体',
+  paper: '论文',
+  repo: '项目',
+  model: '模型',
+  discussion: '讨论',
+};
+
+export function formatNumber(value: number | null | undefined): string {
+  const number = Number(value || 0);
+  if (number >= 100000000) return `${(number / 100000000).toFixed(1)}亿`;
+  if (number >= 10000) return `${(number / 10000).toFixed(1)}万`;
+  if (number >= 1000) return `${(number / 1000).toFixed(1)}k`;
+  return number.toLocaleString('zh-CN');
+}
+
+export function formatDateTime(value: string | null | undefined): string {
+  if (!value) return '未知时间';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '未知时间';
+  return new Intl.DateTimeFormat('zh-CN', {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
+export function getPrimaryMetric(metrics: HotspotMetrics): string {
+  const candidates = [
+    ['热度', metrics.hot],
+    ['浏览', metrics.views],
+    ['点赞', metrics.likes],
+    ['评论', metrics.comments],
+    ['分享', metrics.shares],
+    ['Star', metrics.stars],
+  ] as const;
+
+  const match = candidates.find(([, value]) => typeof value === 'number' && value > 0);
+  return match ? `${match[0]} ${formatNumber(match[1])}` : '暂无平台指标';
+}

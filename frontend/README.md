@@ -1,63 +1,32 @@
-# frontend
+# hot-radar frontend
 
-This folder is reserved for the web frontend.
+React + Vite frontend for the `hot-radar` backend.
 
-Recommended stack:
+## Local development
 
-```text
-React + Vite + JavaScript
-```
-
-Create the app in this folder:
+Start the backend from the repository root:
 
 ```bash
-cd frontend
-npm create vite@latest . -- --template react
-npm install
 npm run dev
 ```
 
-Use one API base variable:
+Start the frontend from this directory:
+
+```bash
+npm install
+npm run dev -- --host 127.0.0.1 --port 8080
+```
+
+If port `8080` is occupied locally, use `8081`:
+
+```bash
+npm run dev -- --host 127.0.0.1 --port 8081
+```
+
+## Environment
 
 ```text
 VITE_API_BASE_URL=http://localhost:8000
 ```
 
-The backend should be started from the repository root:
-
-```bash
-npm run dev
-```
-
-Frontend should call:
-
-```text
-GET /api/home
-GET /api/cards/today
-GET /api/cards/:id
-GET /api/search?q=关键词
-GET /api/digest
-GET /api/sources
-```
-
-Do not call these from normal user pages:
-
-```text
-POST /api/collect
-POST /api/ingest/cards
-```
-
-First milestone:
-
-1. Dashboard layout.
-2. Home metrics and top cards from `/api/home`.
-3. Today cards list from `/api/cards/today`.
-4. Detail view from `/api/cards/:id`.
-5. Search from `/api/search?q=关键词`.
-6. AI panel placeholder from `ai_summary` or `card.detail`.
-
-Read more:
-
-- `../AGENTS.md`
-- `../docs/frontend-handoff.md`
-- `../docs/api.md`
+The frontend reads public API data only. Do not place API keys, `INGEST_TOKEN`, cookies, or passwords in frontend files.

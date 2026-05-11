@@ -1,0 +1,220 @@
+import {useCallback, useEffect, useMemo, useState} from 'react';
+import {AlertTriangle, BarChart2, Layers, TrendingUp} from 'lucide-react';
+import {api} from './api/client';
+import HotspotDetailView from './components/HotspotDetailView';
+import MetricCard from './components/MetricCard';
+import RankingTable from './components/RankingTable';
+import AgentPanel from './layout/AgentPanel';
+import SideNavBar from './layout/SideNavBar';
+import TopNavBar from './layout/TopNavBar';
+import {
+  AiSummary,
+  CardDetailResponse,
+  HomeResponse,
+  HotspotItem,
+  SearchResponse,
+  formatNumber,
+} from './types';
+
+type ViewMode = 'home' | 'search' | 'detail';
+
+export default function App() {
+  const [home, setHome] = useState<HomeResponse | null>(null);
+  const [cards, setCards] = useState<HotspotItem[]>([]);
+  const [selectedDetail, setSelectedDetail] = useState<CardDetailResponse | null>(null);
+  const [searchResult, setSearchResult] = useState<SearchResponse | null>(null);
+  const [mode, setMode] = useState<ViewMode>('home');
+  const [status, setStatus] = useState<'idle' | 'loading' | 'refreshing'>('idle');
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [healthLabel, setHealthLabel] = useState('检查中');
+
+  const loadDetail = useCallback(async (card: HotspotItem) => {
+    setMode((currentMode) => (currentMode === 'search' ? 'search' : 'detail'));
+    setDetailLoading(true);
+    setDetailError(null);
+    try {
+      const detail = await api.cardDetail(card.id);
+      setSelectedDetail(detail);
+    } catch (requestError) {
+      setDetailError(getErrorMessage(requestError, '热点详情加载失败'));
+      setSelectedDetail({
+        card,
+        related_cards: [],
+      });
+    } finally {
+      setDetailLoading(false);
+    }
+  }, []);
+
+  const loadHome = useCallback(async (intent: 'loading' | 'refreshing' = 'loading') => {
+    setStatus(intent);
+    setError(null);
+    try {
+      const [health, homeResponse] = await Promise.all([
+        api.health().catch(() => null),
+        api.home(),
+      ]);
+      setHealthLabel(health?.ok ? '正常' : '未知');
+      setHome(homeResponse);
+      setCards(homeResponse.top_cards || []);
+      setSearchResult(null);
+      setMode('home');
+
+      const firstCard = homeResponse.top_cards?.[0];
+      if (firstCard) {
+        await loadDetail(firstCard);
+        setMode('home');
+      } else {
+        setSelectedDetail(null);
+      }
+    } catch (requestError) {
+      setHealthLabel('异常');
+      setError(getErrorMessage(requestError, '首页数据加载失败'));
+    } finally {
+      setStatus('idle');
+    }
+  }, [loadDetail]);
+
+  useEffect(() => {
+    void loadHome();
+  }, [loadHome]);
+
+  const handleSearch = useCallback(async (query: string) => {
+    if (!query) {
+      await loadHome('refreshing');
+      return;
+    }
+
+    setStatus('loading');
+    setError(null);
+    setMode('search');
+    try {
+      const result = await api.search(query);
+      setSearchResult(result);
+      setCards(result.cards || []);
+      if (result.cards?.[0]) {
+        await loadDetail(result.cards[0]);
+        setMode('search');
+      } else {
+        setSelectedDetail(null);
+      }
+    } catch (requestError) {
+      setError(getErrorMessage(requestError, '搜索失败'));
+    } finally {
+      setStatus('idle');
+    }
+  }, [loadDetail, loadHome]);
+
+  const handleRefresh = useCallback(async () => {
+    if (mode === 'search' && searchResult?.query) {
+      await handleSearch(searchResult.query);
+      return;
+    }
+    await loadHome('refreshing');
+  }, [handleSearch, loadHome, mode, searchResult?.query]);
+
+  const metrics = home?.metrics;
+  const selectedCard = selectedDetail?.card;
+  const aiSummary: AiSummary | undefined = searchResult?.ai_summary;
+  const isBusy = status === 'loading' || status === 'refreshing';
+
+  const metricCards = useMemo(() => [
+    {
+      title: '热点总量',
+      value: formatNumber(metrics?.total_cards),
+      detail: `来源 ${metrics?.sources || 0} 个，分类 ${metrics?.categories || 0} 个`,
+      Icon: Layers,
+      iconColorClass: 'text-primary',
+      barsThemeClass: 'bg-primary',
+    },
+    {
+      title: '综合热度',
+      value: formatNumber(metrics?.total_hot_score),
+      detail: `平均热度 ${formatNumber(metrics?.average_hot_score)}`,
+      Icon: TrendingUp,
+      iconColorClass: 'text-secondary',
+      barsThemeClass: 'bg-secondary',
+    },
+    {
+      title: '最高热度',
+      value: formatNumber(metrics?.max_hot_score),
+      detail: selectedCard ? `当前：${selectedCard.source}` : '等待选择热点',
+      Icon: AlertTriangle,
+      iconColorClass: 'text-heat-warning',
+      barsThemeClass: 'bg-heat-warning',
+    },
+    {
+      title: '来源贡献',
+      value: formatNumber(home?.source_distribution?.[0]?.hot_score),
+      detail: home?.source_distribution?.[0] ? `${home.source_distribution[0].source} 占比 ${home.source_distribution[0].percentage}%` : '暂无来源数据',
+      Icon: BarChart2,
+      iconColorClass: 'text-trend-up',
+      barsThemeClass: 'bg-trend-up',
+    },
+  ], [home?.source_distribution, metrics, selectedCard]);
+
+  return (
+    <div className="min-h-screen bg-background-main font-sans text-on-surface">
+      <TopNavBar
+        onSearch={handleSearch}
+        onRefresh={handleRefresh}
+        isRefreshing={isBusy}
+        currentQuery={searchResult?.query}
+      />
+      <SideNavBar healthLabel={healthLabel} apiBaseUrl={api.baseUrl} />
+      <AgentPanel summary={aiSummary} selectedCard={selectedCard} mode={mode} isLoading={detailLoading || isBusy} />
+
+      <main className="ml-[var(--spacing-sidebar-width)] mr-[var(--spacing-agent-width)] min-h-screen p-[var(--spacing-gutter)] pt-[calc(var(--spacing-header-height)+var(--spacing-gutter))]">
+        {error && (
+          <div className="mb-4 rounded-lg border border-risk-high/20 bg-risk-high/5 px-4 py-3 text-sm text-risk-high">
+            {error}
+          </div>
+        )}
+
+        <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {metricCards.map((card) => (
+            <MetricCard key={card.title} {...card} />
+          ))}
+        </div>
+
+        <div className="mb-6 flex items-center justify-between">
+          <div>
+            <h1 className="text-xl font-bold tracking-tight">
+              {mode === 'search' && searchResult ? `搜索结果：${searchResult.query}` : '今日热点总览'}
+            </h1>
+            <p className="mt-1 text-sm text-on-surface-variant">
+              {mode === 'search'
+                ? `返回 ${cards.length} 条相关热点，摘要仅基于当前搜索结果。`
+                : '数据来自后端统一 Card 接口，按 hot_score 排序。'}
+            </p>
+          </div>
+          {status === 'refreshing' && <span className="text-xs font-semibold text-primary">正在刷新...</span>}
+        </div>
+
+        <div className="grid h-[560px] grid-cols-12 gap-6">
+          <HotspotDetailView
+            card={selectedCard}
+            relatedCards={selectedDetail?.related_cards || []}
+            isLoading={detailLoading || (isBusy && !selectedCard)}
+            error={detailError || undefined}
+            onSelectRelated={loadDetail}
+          />
+          <RankingTable
+            cards={cards}
+            selectedId={selectedCard?.id}
+            title={mode === 'search' ? '搜索结果' : '热点排行 TOP 10'}
+            emptyLabel={isBusy ? '正在读取后端数据...' : '暂无热点数据'}
+            onSelect={loadDetail}
+          />
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message) return `${fallback}：${error.message}`;
+  return fallback;
+}
