@@ -126,3 +126,41 @@ POST /api/collect
 ```
 
 生产环境里 `POST /api/collect` 和 `POST /api/ingest/cards` 一样需要 `INGEST_TOKEN`。
+
+## NewsNow 多平台热榜
+
+新增 `newsnow-hotlists` 采集器，用于快速接入 TrendRadar 同类的公开热榜代理源。默认会抓取：
+
+```text
+baidu,toutiao,weibo,zhihu,thepaper,ifeng,tieba,douyin,bilibili-hot-search,cls-hot,wallstreetcn-hot
+```
+
+只跑 NewsNow：
+
+```bash
+npm run collect -- --source=newsnow-hotlists --dry-run --limit=5
+```
+
+只跑其中几个平台：
+
+```bash
+npm run collect -- --source=newsnow-hotlists --newsnow-sources=baidu,weibo,cls-hot --dry-run --limit=5
+```
+
+分类规则：先按来源给默认板块，再用标题关键词纠偏到 `ai`、`finance`、`tech`、`entertainment`。例如标题里有 DeepSeek、大模型、OpenAI 会归入 `ai`；A股、央行、财报会归入 `finance`。
+
+## AI Key 预留
+
+目前后端先返回 `ai_prompt`，还没有真正调用模型。后续接模型时，密钥只放后端 `.env`，前端不能写 Key。
+
+建议先预留这些变量：
+
+```text
+AI_PROVIDER=
+AI_MODEL=
+AI_API_KEY=
+AI_API_BASE_URL=
+AI_SUMMARY_CACHE_TTL_SECONDS=3600
+```
+
+`AI_API_BASE_URL` 用来兼容 OpenAI-compatible 服务，例如 DeepSeek、通义千问兼容接口、OpenRouter 或你们后续自己的中转服务。

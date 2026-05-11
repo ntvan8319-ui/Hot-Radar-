@@ -60,3 +60,33 @@ npm run collect -- --dry-run --limit=10
 ```
 
 后续新增财经、科技源时，优先照 `backend/lib/collectors` 的 adapter 结构扩展：抓取原始数据 -> 映射成统一 Card -> 由后端合并保存。
+
+## NewsNow 快速接入源
+
+为了今天能尽快上台演示，后端已接入 `newsnow-hotlists`。它不是原始平台官方 API，而是公开热榜聚合代理，适合做第一版“能跑起来”的多平台热点补充。
+
+| NewsNow id | 来源 | 默认板块 | 默认类型 | 备注 |
+|---|---|---|---|---|
+| `baidu` | 百度热搜 | `society` | `topic` | 泛社会热榜，后端会按关键词纠偏到 AI/财经/科技/娱乐 |
+| `toutiao` | 今日头条 | `society` | `topic` | 泛内容热榜 |
+| `weibo` | 微博 | `society` | `topic` | 热搜信号 |
+| `zhihu` | 知乎 | `society` | `qa` | 问答/讨论型热点 |
+| `thepaper` | 澎湃新闻 | `society` | `article` | 新闻文章 |
+| `ifeng` | 凤凰网 | `society` | `article` | 新闻文章 |
+| `tieba` | 贴吧 | `society` | `topic` | 社区话题信号 |
+| `douyin` | 抖音 | `entertainment` | `media` | 短视频/娱乐热点偏多 |
+| `bilibili-hot-search` | B站热搜 | `entertainment` | `topic` | 站内热搜信号 |
+| `cls-hot` | 财联社热门 | `finance` | `brief` | 财经快讯/市场热点 |
+| `wallstreetcn-hot` | 华尔街见闻 | `finance` | `article` | 财经文章/市场解读 |
+
+分类策略：
+
+- 先用来源默认分类保证数据能稳定落到一个板块。
+- 再用标题关键词纠偏：DeepSeek/OpenAI/大模型等归 `ai`；A股/央行/财报等归 `finance`；芯片/手机/软件等归 `tech`；电影/综艺/明星/游戏等归 `entertainment`。
+- NewsNow 榜单项不一定是文章。非文章项仍按“信号”处理，进入统一详情页，由 `detail` 解释排名、来源和相关风险。
+
+演示建议优先跑：
+
+```bash
+npm run collect -- --source=newsnow-hotlists --newsnow-sources=baidu,weibo,zhihu,cls-hot,wallstreetcn-hot,bilibili-hot-search,douyin --dry-run --limit=5
+```

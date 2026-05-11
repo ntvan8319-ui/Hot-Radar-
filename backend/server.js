@@ -151,6 +151,7 @@ function createServer() {
         const body = await readJsonBody(req);
         const collection = await collectSources({
           sourceIds: parseSourceIds(body.sources || body.source),
+          newsnowSourceIds: parseSourceIds(body.newsnow_sources || body.newsnowSourceIds || body.newsnow_source),
           limit: body.limit,
         });
         const existing = loadCards();

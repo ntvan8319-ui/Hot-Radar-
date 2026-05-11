@@ -383,6 +383,51 @@ AI_DEFAULT_MODEL=
 
 AI 总结也应缓存：新热点入库后生成一次，详情页读取已生成结果；搜索总结可以按 query + card ids 做短期缓存。
 
+## NewsNow 采集参数
+
+`POST /api/collect` 现在支持细分 NewsNow 平台：
+
+```json
+{
+  "sources": ["newsnow-hotlists"],
+  "newsnow_sources": ["baidu", "weibo", "cls-hot"],
+  "limit": 5,
+  "dry_run": true
+}
+```
+
+CLI 等价命令：
+
+```bash
+npm run collect -- --source=newsnow-hotlists --newsnow-sources=baidu,weibo,cls-hot --dry-run --limit=5
+```
+
+`newsnow_sources` 不传时，默认采集当前内置的所有 NewsNow 平台。可用平台见 `GET /api/sources` 返回的 `newsnow-hotlists.sources`。
+
+## AI Key 环境变量
+
+当前版本还没有真正调用模型，只返回 `ai_prompt` 和规则版 `ai_summary`。接入真实模型时，后端优先使用：
+
+```text
+AI_PROVIDER=
+AI_MODEL=
+AI_API_KEY=
+AI_API_BASE_URL=
+AI_SUMMARY_CACHE_TTL_SECONDS=3600
+```
+
+建议含义：
+
+| 变量 | 用途 |
+|---|---|
+| `AI_PROVIDER` | 供应商标识，例如 `openai`、`deepseek`、`qwen`、`openrouter`、`openai-compatible` |
+| `AI_MODEL` | 使用的模型名 |
+| `AI_API_KEY` | 后端调用模型的密钥 |
+| `AI_API_BASE_URL` | OpenAI-compatible 基础地址，不填时可用供应商默认地址 |
+| `AI_SUMMARY_CACHE_TTL_SECONDS` | AI 总结缓存时间 |
+
+前端只读后端返回的总结内容，不能保存或传输模型 Key。
+
 ## 前后端边界
 
 | 后端负责 | 前端负责 |

@@ -29,6 +29,7 @@ Implemented backend:
 - Real collector adapters:
   - `weibo-hot-search`
   - `bilibili-popular`
+  - `newsnow-hotlists` (NewsNow proxy: Baidu, Toutiao, Weibo, Zhihu, The Paper, Ifeng, Tieba, Douyin, Bilibili hot search, CLS, WallstreetCN)
 - Tests for backend card logic, prompt modes, and collectors.
 
 Frontend is not implemented yet. The `frontend/` folder is the intended place for the React/Vite app.
@@ -50,6 +51,7 @@ From repo root:
 ```bash
 npm test
 npm run collect -- --dry-run --limit=3
+npm run collect -- --source=newsnow-hotlists --newsnow-sources=baidu,weibo,cls-hot --dry-run --limit=3
 npm run dev
 ```
 

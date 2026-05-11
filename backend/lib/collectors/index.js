@@ -1,4 +1,5 @@
 const { collectBilibiliPopular } = require("./bilibili");
+const { collectNewsNowHotlists, NEWSNOW_SOURCES } = require("./newsnow");
 const { collectWeiboHotSearch } = require("./weibo");
 const { normalizeCards, sortCards } = require("../cards");
 
@@ -19,6 +20,20 @@ const SOURCE_ADAPTERS = [
     defaultEnabled: true,
     collect: collectBilibiliPopular,
   },
+  {
+    id: "newsnow-hotlists",
+    name: "NewsNow 多平台热榜",
+    category: "mixed",
+    source: "newsnow",
+    defaultEnabled: true,
+    sources: NEWSNOW_SOURCES.map((source) => ({
+      id: source.id,
+      name: source.name,
+      category: source.defaultCategory,
+      type: source.defaultType,
+    })),
+    collect: collectNewsNowHotlists,
+  },
 ];
 
 function listSourceAdapters() {
@@ -38,6 +53,7 @@ async function collectSources(options = {}) {
         timeoutMs: options.timeoutMs,
         limit: options.limit,
         now: options.now,
+        newsnowSourceIds: options.newsnowSourceIds,
       });
       const normalized = normalizeCards(cards);
       collected.push(...normalized.cards);

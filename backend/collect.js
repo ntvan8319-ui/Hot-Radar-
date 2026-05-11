@@ -18,6 +18,7 @@ async function main(argv = process.argv.slice(2)) {
 
   const collection = await collectSources({
     sourceIds: args.sources,
+    newsnowSourceIds: args.newsnowSources,
     limit: args.limit,
   });
   const existing = loadCards();
@@ -40,6 +41,7 @@ function parseArgs(argv) {
     list: false,
     limit: undefined,
     sources: [],
+    newsnowSources: [],
   };
 
   for (const arg of argv) {
@@ -54,12 +56,17 @@ function parseArgs(argv) {
       args.sources.push(...splitList(arg.slice("--source=".length)));
     } else if (arg.startsWith("--sources=")) {
       args.sources.push(...splitList(arg.slice("--sources=".length)));
+    } else if (arg.startsWith("--newsnow-source=")) {
+      args.newsnowSources.push(...splitList(arg.slice("--newsnow-source=".length)));
+    } else if (arg.startsWith("--newsnow-sources=")) {
+      args.newsnowSources.push(...splitList(arg.slice("--newsnow-sources=".length)));
     }
   }
 
   return {
     ...args,
     sources: [...new Set(args.sources)],
+    newsnowSources: [...new Set(args.newsnowSources)],
   };
 }
 
