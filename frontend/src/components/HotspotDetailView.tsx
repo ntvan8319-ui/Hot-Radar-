@@ -1,4 +1,4 @@
-import {ExternalLink, Flame, Sparkles} from 'lucide-react';
+import {ExternalLink, Sparkles} from 'lucide-react';
 import {
   CATEGORY_LABELS,
   formatDateTime,
@@ -43,7 +43,6 @@ export default function HotspotDetailView({card, isLoading, error}: HotspotDetai
   }
 
   const detail = card.detail || {};
-  const points = Array.isArray(detail.main_points) ? detail.main_points : [];
 
   return (
     <section className="col-span-7 flex h-full flex-col overflow-hidden rounded-lg border border-border-subtle bg-surface-panel shadow-sm">
@@ -85,38 +84,10 @@ export default function HotspotDetailView({card, isLoading, error}: HotspotDetai
 
           <p className="text-base leading-relaxed text-on-surface">{detail.what || card.summary || '暂无结构化说明。'}</p>
 
-          <div className="mt-4 rounded-md border-l-2 border-primary bg-primary/5 p-3">
-            <p className="text-xs font-bold text-primary">为什么火</p>
-            <p className="mt-1 text-sm leading-relaxed text-on-surface-variant">
-              {detail.why_hot || `该内容来自${getSourceLabel(card.source)}，综合热度为 ${formatNumber(card.hot_score)}。`}
-            </p>
-          </div>
-
           <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
             <Signal label="综合热度" value={formatNumber(card.hot_score)} />
             <Signal label="核心指标" value={getPrimaryMetric(card.metrics || {})} />
             <Signal label="来源排名" value={card.rank ? `#${card.rank}` : '暂无'} />
-          </div>
-
-          {points.length > 0 && (
-            <div className="mt-5">
-              <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-on-surface-variant">核心看点</h4>
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {points.slice(0, 4).map((point, index) => (
-                  <div key={`${point}-${index}`} className="rounded-md bg-white px-3 py-3 text-sm leading-relaxed text-on-surface shadow-sm">
-                    <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded bg-secondary/10 text-xs font-bold text-secondary">
-                      {index + 1}
-                    </span>
-                    {point}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="mt-5 flex items-center gap-2 rounded-md bg-heat-warning/10 px-3 py-2 text-sm text-on-surface">
-            <Flame className="h-4 w-4 flex-shrink-0 text-heat-warning" />
-            <span>风险、机会、平台指标和相关热点已移到右侧 AI 分析面板，便于集中查看。</span>
           </div>
         </section>
       </div>
