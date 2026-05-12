@@ -1,5 +1,5 @@
 import {Filter} from 'lucide-react';
-import {CATEGORY_LABELS, formatNumber, getPrimaryMetric, HotspotItem, TYPE_LABELS} from '../types';
+import {CATEGORY_LABELS, formatNumber, getPrimaryMetric, getSourceLabel, HotspotItem, TYPE_LABELS} from '../types';
 
 interface RankingTableProps {
   cards: HotspotItem[];
@@ -88,7 +88,7 @@ export default function RankingTable({
                           {card.title}
                         </p>
                         <p className="mt-1 truncate text-[10px] text-on-surface-variant">
-                          {CATEGORY_LABELS[card.category]} · {card.source} · {getPrimaryMetric(card.metrics || {})}
+                          {CATEGORY_LABELS[card.category]} · {getSourceLabel(card.source)} · {getPrimaryMetric(card.metrics || {})}
                         </p>
                       </td>
                       <td className="px-3 py-2 text-xs font-semibold text-on-surface-variant">{formatNumber(card.hot_score)}</td>

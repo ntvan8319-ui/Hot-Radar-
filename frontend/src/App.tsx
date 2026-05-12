@@ -16,6 +16,7 @@ import {
   HotspotItem,
   SearchResponse,
   formatNumber,
+  getSourceLabel,
 } from './types';
 
 type ViewMode = 'home' | 'search' | 'detail';
@@ -204,7 +205,7 @@ export default function App() {
     {
       title: '最高热度',
       value: formatNumber(dashboardMetrics.max_hot_score),
-      detail: selectedCard ? `当前位置：${selectedCard.source}` : '等待选择热点',
+      detail: selectedCard ? `当前位置：${getSourceLabel(selectedCard.source)}` : '等待选择热点',
       Icon: AlertTriangle,
       iconColorClass: 'text-heat-warning',
       barsThemeClass: 'bg-heat-warning',
@@ -213,7 +214,7 @@ export default function App() {
       title: '来源贡献',
       value: formatNumber(dashboardMetrics.top_source?.hot_score),
       detail: dashboardMetrics.top_source
-        ? `${dashboardMetrics.top_source.source} 占比 ${dashboardMetrics.top_source.percentage}%`
+        ? `${getSourceLabel(dashboardMetrics.top_source.source)} 占比 ${dashboardMetrics.top_source.percentage}%`
         : '暂无来源数据',
       Icon: BarChart2,
       iconColorClass: 'text-trend-up',

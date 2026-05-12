@@ -165,6 +165,40 @@ export const TYPE_LABELS: Record<ContentType, string> = {
   discussion: '讨论',
 };
 
+export const SOURCE_LABELS: Record<string, string> = {
+  weibo: '微博',
+  zhihu: '知乎',
+  baidu: '百度热搜',
+  toutiao: '今日头条',
+  thepaper: '澎湃新闻',
+  ifeng: '凤凰网',
+  tieba: '贴吧',
+  douyin: '抖音',
+  bilibili: 'B站',
+  'bilibili-popular': 'B站热门',
+  'bilibili-hot-search': 'B站热搜',
+  'cls-hot': '财联社',
+  wallstreetcn: '华尔街见闻',
+  'wallstreetcn-hot': '华尔街见闻',
+  github: 'GitHub',
+  huggingface: 'Hugging Face',
+  'hacker-news': 'Hacker News',
+  arxiv: 'arXiv',
+  eastmoney: '东方财富',
+  'sina-finance': '新浪财经',
+  '36kr': '36氪',
+  huxiu: '虎嗅',
+  sspai: '少数派',
+  douban: '豆瓣',
+  producthunt: 'Product Hunt',
+};
+
+export function getSourceLabel(source: string | null | undefined): string {
+  const key = String(source || '').trim();
+  if (!key) return '未知来源';
+  return SOURCE_LABELS[key] || key;
+}
+
 export function formatNumber(value: number | null | undefined): string {
   const number = Number(value || 0);
   if (number >= 100000000) return `${(number / 100000000).toFixed(1)}亿`;

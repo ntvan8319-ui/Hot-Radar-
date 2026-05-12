@@ -5,6 +5,7 @@ import {
   formatDateTime,
   formatNumber,
   getPrimaryMetric,
+  getSourceLabel,
   HotspotItem,
   TYPE_LABELS,
 } from '../types';
@@ -52,7 +53,7 @@ export default function HotspotDetailView({card, relatedCards, isLoading, error,
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">{CATEGORY_LABELS[card.category]}</span>
           <span className="rounded-full bg-secondary/10 px-2 py-1 text-xs font-semibold text-secondary">{TYPE_LABELS[card.type]}</span>
-          <span className="text-xs text-on-surface-variant">{card.source}</span>
+          <span className="text-xs text-on-surface-variant">{getSourceLabel(card.source)}</span>
           <span className="text-xs text-on-surface-variant">{formatDateTime(card.published_at)}</span>
         </div>
         <div className="flex items-start justify-between gap-5">
@@ -142,7 +143,7 @@ export default function HotspotDetailView({card, relatedCards, isLoading, error,
                   >
                     <p className="truncate text-sm font-semibold text-on-surface">{item.title}</p>
                     <p className="mt-1 truncate text-xs text-on-surface-variant">
-                      {CATEGORY_LABELS[item.category]} · {item.source} · {formatNumber(item.hot_score)}
+                      {CATEGORY_LABELS[item.category]} · {getSourceLabel(item.source)} · {formatNumber(item.hot_score)}
                     </p>
                   </button>
                 ))
