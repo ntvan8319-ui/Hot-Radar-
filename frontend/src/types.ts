@@ -105,12 +105,16 @@ export interface AiSummary {
   why_hot?: string;
   main_points?: string[];
   risk?: string;
+  opportunity?: string;
   recommended_card_ids?: string[];
+  confidence?: string;
 }
 
 export interface CardDetailResponse {
   card: HotspotItem;
   related_cards: HotspotItem[];
+  ai_summary?: AiSummary;
+  ai_meta?: unknown;
   ai_prompt?: unknown;
 }
 
@@ -124,6 +128,8 @@ export interface SearchResponse {
 export interface DigestResponse {
   scope: string;
   cards: HotspotItem[];
+  ai_summary?: AiSummary;
+  ai_meta?: unknown;
   category_digests?: Array<{
     category: ContentCategory;
     label: string;

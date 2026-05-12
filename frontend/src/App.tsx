@@ -125,7 +125,7 @@ export default function App() {
 
   const metrics = home?.metrics;
   const selectedCard = selectedDetail?.card;
-  const aiSummary: AiSummary | undefined = searchResult?.ai_summary;
+  const aiSummary: AiSummary | undefined = searchResult?.ai_summary || selectedDetail?.ai_summary;
   const isBusy = status === 'loading' || status === 'refreshing';
   const dashboardMetrics = useMemo(() => {
     const topCards = home?.top_cards || cards;

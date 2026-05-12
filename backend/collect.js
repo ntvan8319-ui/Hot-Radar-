@@ -1,3 +1,6 @@
+const { loadEnv } = require("./lib/env");
+loadEnv();
+
 const {
   loadCards,
   mergeCards,

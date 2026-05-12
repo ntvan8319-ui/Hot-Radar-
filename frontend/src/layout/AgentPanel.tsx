@@ -114,11 +114,11 @@ export default function AgentPanel({
           </PanelSection>
         )}
 
-        {(summary?.risk || detail.risk || detail.opportunity) && (
+        {(summary?.risk || detail.risk || summary?.opportunity || detail.opportunity) && (
           <PanelSection title="风险与机会">
             <div className="space-y-2">
               {(summary?.risk || detail.risk) && <InsightCard label="风险" value={summary?.risk || detail.risk} tone="risk" />}
-              {detail.opportunity && <InsightCard label="机会" value={detail.opportunity} tone="opportunity" />}
+              {(summary?.opportunity || detail.opportunity) && <InsightCard label="机会" value={summary?.opportunity || detail.opportunity} tone="opportunity" />}
             </div>
           </PanelSection>
         )}

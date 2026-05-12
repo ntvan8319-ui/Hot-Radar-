@@ -1,6 +1,9 @@
 const http = require("node:http");
 const { URL } = require("node:url");
 
+const { loadEnv } = require("./lib/env");
+loadEnv();
+
 const {
   buildHome,
   CATEGORY_LABELS,
@@ -20,6 +23,7 @@ const {
   collectSources,
   listSourceAdapters,
 } = require("./lib/collectors");
+const { generateAiSummary } = require("./lib/ai");
 
 const PORT = Number(process.env.BACKEND_PORT || process.env.PORT || 8000);
 const CORS_ORIGIN = process.env.CORS_ORIGIN || "*";
@@ -99,10 +103,17 @@ function createServer() {
           .filter((item) => item.category === card.category || item.source === card.source)
           .slice(0, 8);
 
+        const ai_prompt = buildHotspotDetailPrompt(card, related_cards);
+        const ai = await generateAiSummary(ai_prompt, {
+          cacheKey: `card-detail:${card.id}:${card.published_at || ""}:${card.hot_score}`,
+        });
+
         sendJson(res, 200, {
           card,
           related_cards,
-          ai_prompt: buildHotspotDetailPrompt(card, related_cards),
+          ai_summary: ai.summary || undefined,
+          ai_meta: ai.meta,
+          ai_prompt,
         });
         return;
       }
@@ -131,14 +142,20 @@ function createServer() {
           source: url.searchParams.get("source"),
         });
         const digestCards = limitCards(filtered, limit);
+        const ai_prompt = buildDigestPrompt(digestCards, {
+          scope: category ? CATEGORY_LABELS[category] || category : "全站",
+          audience,
+        });
+        const ai = await generateAiSummary(ai_prompt, {
+          cacheKey: `digest:${category || "all"}:${limit}:${digestCards.map((card) => card.id).join("|")}`,
+        });
 
         sendJson(res, 200, {
           scope: category || "all",
           cards: digestCards,
-          ai_prompt: buildDigestPrompt(digestCards, {
-            scope: category ? CATEGORY_LABELS[category] || category : "全站",
-            audience,
-          }),
+          ai_summary: ai.summary || undefined,
+          ai_meta: ai.meta,
+          ai_prompt,
           category_digests: category ? undefined : buildCategoryDigests(cards, limit, audience),
         });
         return;
