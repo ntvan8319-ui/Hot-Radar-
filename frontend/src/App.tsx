@@ -125,6 +125,38 @@ export default function App() {
   const selectedCard = selectedDetail?.card;
   const aiSummary: AiSummary | undefined = searchResult?.ai_summary;
   const isBusy = status === 'loading' || status === 'refreshing';
+  const dashboardMetrics = useMemo(() => {
+    const topCards = home?.top_cards || cards;
+    const categoryRankings = home?.category_rankings || [];
+    const sourceDistribution = home?.source_distribution || [];
+    const categoryTotal = categoryRankings.reduce((sum, item) => sum + item.count, 0);
+    const categoryHotScore = categoryRankings.reduce((sum, item) => sum + item.hot_score, 0);
+    const topCardsHotScore = topCards.reduce((sum, item) => sum + item.hot_score, 0);
+    const maxTopCardScore = topCards.reduce((max, item) => Math.max(max, item.hot_score), 0);
+    const totalCards = pickPositiveNumber(metrics?.total_cards, categoryTotal, topCards.length, cards.length);
+    const totalHotScore = pickPositiveNumber(metrics?.total_hot_score, categoryHotScore, topCardsHotScore);
+
+    return {
+      total_cards: totalCards,
+      total_hot_score: totalHotScore,
+      average_hot_score: pickPositiveNumber(
+        metrics?.average_hot_score,
+        totalCards > 0 && totalHotScore > 0 ? totalHotScore / totalCards : 0,
+      ),
+      max_hot_score: pickPositiveNumber(metrics?.max_hot_score, maxTopCardScore),
+      categories: pickPositiveNumber(
+        metrics?.categories,
+        categoryRankings.length,
+        new Set(topCards.map((item) => item.category)).size,
+      ),
+      sources: pickPositiveNumber(
+        metrics?.sources,
+        sourceDistribution.length,
+        new Set(topCards.map((item) => item.source)).size,
+      ),
+      top_source: sourceDistribution[0],
+    };
+  }, [cards, home?.category_rankings, home?.source_distribution, home?.top_cards, metrics]);
   const rankingCards = useMemo(() => {
     if (mode === 'search') return cards;
     if (rankingScope === 'all') return home?.top_cards || cards;
@@ -154,38 +186,40 @@ export default function App() {
 
   const metricCards = useMemo(() => [
     {
-      title: '热点总量',
-      value: formatNumber(metrics?.total_cards),
-      detail: `来源 ${metrics?.sources || 0} 个，分类 ${metrics?.categories || 0} 个`,
+      title: '热点概览',
+      value: formatNumber(dashboardMetrics.total_cards),
+      detail: `来源 ${dashboardMetrics.sources} 个，分类 ${dashboardMetrics.categories} 个`,
       Icon: Layers,
       iconColorClass: 'text-primary',
       barsThemeClass: 'bg-primary',
     },
     {
       title: '综合热度',
-      value: formatNumber(metrics?.total_hot_score),
-      detail: `平均热度 ${formatNumber(metrics?.average_hot_score)}`,
+      value: formatNumber(dashboardMetrics.total_hot_score),
+      detail: `平均热度 ${formatNumber(dashboardMetrics.average_hot_score)}`,
       Icon: TrendingUp,
       iconColorClass: 'text-secondary',
       barsThemeClass: 'bg-secondary',
     },
     {
       title: '最高热度',
-      value: formatNumber(metrics?.max_hot_score),
-      detail: selectedCard ? `当前：${selectedCard.source}` : '等待选择热点',
+      value: formatNumber(dashboardMetrics.max_hot_score),
+      detail: selectedCard ? `当前位置：${selectedCard.source}` : '等待选择热点',
       Icon: AlertTriangle,
       iconColorClass: 'text-heat-warning',
       barsThemeClass: 'bg-heat-warning',
     },
     {
       title: '来源贡献',
-      value: formatNumber(home?.source_distribution?.[0]?.hot_score),
-      detail: home?.source_distribution?.[0] ? `${home.source_distribution[0].source} 占比 ${home.source_distribution[0].percentage}%` : '暂无来源数据',
+      value: formatNumber(dashboardMetrics.top_source?.hot_score),
+      detail: dashboardMetrics.top_source
+        ? `${dashboardMetrics.top_source.source} 占比 ${dashboardMetrics.top_source.percentage}%`
+        : '暂无来源数据',
       Icon: BarChart2,
       iconColorClass: 'text-trend-up',
       barsThemeClass: 'bg-trend-up',
     },
-  ], [home?.source_distribution, metrics, selectedCard]);
+  ], [dashboardMetrics, selectedCard]);
 
   return (
     <div className="min-h-screen bg-background-main font-sans text-on-surface">
@@ -252,4 +286,13 @@ export default function App() {
 function getErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error && error.message) return `${fallback}：${error.message}`;
   return fallback;
+}
+
+function pickPositiveNumber(...values: Array<number | null | undefined>): number {
+  for (const value of values) {
+    if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+      return value;
+    }
+  }
+  return 0;
 }
