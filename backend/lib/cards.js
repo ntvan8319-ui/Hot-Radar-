@@ -276,8 +276,8 @@ function buildCategoryRankings(cards) {
         count: group.length,
         hot_score: round(totalHotScore),
         average_hot_score: round(totalHotScore / group.length),
-        top_card_ids: sorted.slice(0, 5).map((card) => card.id),
-        top_cards: sorted.slice(0, 3),
+        top_card_ids: sorted.slice(0, 10).map((card) => card.id),
+        top_cards: sorted.slice(0, 10),
       };
     })
     .sort((a, b) => b.hot_score - a.hot_score)

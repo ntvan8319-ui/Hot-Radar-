@@ -1,4 +1,4 @@
-import {ExternalLink, Heart, MessageCircle, Share2} from 'lucide-react';
+import {ExternalLink, Eye, GitFork, Heart, MessageCircle, Share2, Star} from 'lucide-react';
 import type {ReactNode} from 'react';
 import {
   CATEGORY_LABELS,
@@ -44,6 +44,7 @@ export default function HotspotDetailView({card, relatedCards, isLoading, error,
 
   const detail = card.detail || {};
   const points = Array.isArray(detail.main_points) ? detail.main_points : [];
+  const visibleMetrics = buildVisibleMetrics(card.metrics || {});
 
   return (
     <section className="col-span-7 flex h-full flex-col overflow-hidden rounded-lg border border-border-subtle bg-surface-panel shadow-sm">
@@ -113,9 +114,16 @@ export default function HotspotDetailView({card, relatedCards, isLoading, error,
             <div className="grid grid-cols-2 gap-3">
               <Metric label="综合热度" value={formatNumber(card.hot_score)} />
               <Metric label="核心指标" value={getPrimaryMetric(card.metrics || {})} />
-              <Metric label="点赞" value={formatNumber(card.metrics?.likes)} icon={<Heart className="h-3.5 w-3.5" />} />
-              <Metric label="评论" value={formatNumber(card.metrics?.comments)} icon={<MessageCircle className="h-3.5 w-3.5" />} />
-              <Metric label="分享" value={formatNumber(card.metrics?.shares)} icon={<Share2 className="h-3.5 w-3.5" />} />
+              {visibleMetrics.map((metric) => (
+                <div key={metric.label} className="contents">
+                  <Metric label={metric.label} value={metric.value} icon={metric.icon} />
+                </div>
+              ))}
+              {visibleMetrics.length === 0 && (
+                <div className="col-span-2 rounded-md bg-surface px-3 py-2 text-xs leading-relaxed text-on-surface-variant">
+                  当前来源暂未提供点赞、评论、分享等互动指标。
+                </div>
+              )}
               <Metric label="来源排名" value={card.rank ? `#${card.rank}` : '暂无'} />
             </div>
           </section>
@@ -145,6 +153,25 @@ export default function HotspotDetailView({card, relatedCards, isLoading, error,
       </div>
     </section>
   );
+}
+
+function buildVisibleMetrics(metrics: HotspotItem['metrics']) {
+  const items = [
+    {label: '浏览', value: metrics.views, icon: <Eye className="h-3.5 w-3.5" />},
+    {label: '点赞', value: metrics.likes, icon: <Heart className="h-3.5 w-3.5" />},
+    {label: '评论', value: metrics.comments, icon: <MessageCircle className="h-3.5 w-3.5" />},
+    {label: '分享', value: metrics.shares, icon: <Share2 className="h-3.5 w-3.5" />},
+    {label: 'Star', value: metrics.stars, icon: <Star className="h-3.5 w-3.5" />},
+    {label: 'Fork', value: metrics.forks, icon: <GitFork className="h-3.5 w-3.5" />},
+  ];
+
+  return items
+    .filter((item) => typeof item.value === 'number' && item.value > 0)
+    .map((item) => ({
+      label: item.label,
+      value: formatNumber(item.value),
+      icon: item.icon,
+    }));
 }
 
 function Insight({label, value, tone}: {label: string; value?: string; tone: 'risk' | 'opportunity'}) {

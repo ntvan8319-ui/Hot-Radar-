@@ -6,10 +6,26 @@ interface RankingTableProps {
   selectedId?: string;
   title: string;
   emptyLabel: string;
+  tabs?: Array<{
+    id: string;
+    label: string;
+    count?: number;
+  }>;
+  activeTab?: string;
+  onTabChange?: (tabId: string) => void;
   onSelect: (card: HotspotItem) => void;
 }
 
-export default function RankingTable({cards, selectedId, title, emptyLabel, onSelect}: RankingTableProps) {
+export default function RankingTable({
+  cards,
+  selectedId,
+  title,
+  emptyLabel,
+  tabs,
+  activeTab,
+  onTabChange,
+  onSelect,
+}: RankingTableProps) {
   return (
     <section className="col-span-5 h-full">
       <div className="flex h-full max-h-[560px] flex-col rounded-lg border border-border-subtle bg-surface-panel shadow-sm">
@@ -19,6 +35,27 @@ export default function RankingTable({cards, selectedId, title, emptyLabel, onSe
             <Filter className="h-5 w-5" />
           </button>
         </div>
+        {tabs && tabs.length > 0 && (
+          <div className="hide-scrollbar flex gap-2 overflow-x-auto border-b border-border-subtle px-4 py-2">
+            {tabs.map((tab) => {
+              const isActive = tab.id === activeTab;
+              return (
+                <button
+                  key={tab.id}
+                  className={`whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                    isActive
+                      ? 'bg-primary text-white'
+                      : 'bg-surface text-on-surface-variant hover:bg-primary/10 hover:text-primary'
+                  }`}
+                  onClick={() => onTabChange?.(tab.id)}
+                >
+                  {tab.label}
+                  {typeof tab.count === 'number' && <span className="ml-1 opacity-70">{tab.count}</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="hide-scrollbar flex-1 overflow-y-auto">
           {cards.length === 0 ? (
             <div className="flex h-full items-center justify-center px-6 text-center text-sm text-on-surface-variant">

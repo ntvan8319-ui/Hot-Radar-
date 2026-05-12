@@ -404,6 +404,36 @@ npm run collect -- --source=newsnow-hotlists --newsnow-sources=baidu,weibo,cls-h
 
 `newsnow_sources` 不传时，默认采集当前内置的所有 NewsNow 平台。可用平台见 `GET /api/sources` 返回的 `newsnow-hotlists.sources`。
 
+## 板块榜单与固定推送
+
+`GET /api/home` 的 `top_cards` 是全站综合 TOP 10。`category_rankings` 中每个板块也会返回自己的 `top_cards`，最多 10 条，前端可用它做“综合 / 财经 / 科技 / 社会 / 娱乐 / AI”榜单切换。
+
+`GET /api/digest` 不传 `category` 时，返回全站固定推送候选，并额外包含 `category_digests`：
+
+```json
+{
+  "scope": "all",
+  "cards": [],
+  "category_digests": [
+    {
+      "category": "finance",
+      "label": "财经",
+      "cards": [],
+      "ai_prompt": {}
+    }
+  ],
+  "ai_prompt": {}
+}
+```
+
+如果只要某个板块的固定推送：
+
+```text
+GET /api/digest?category=finance&limit=10
+```
+
+前端展示原则：没有真实数值的平台指标不要硬展示为 `0`。例如点赞、评论、分享都为空或为 0 时，只展示综合热度、核心指标、来源排名，并提示“当前来源暂未提供互动指标”。
+
 ## AI Key 环境变量
 
 当前版本还没有真正调用模型，只返回 `ai_prompt` 和规则版 `ai_summary`。接入真实模型时，后端优先使用：

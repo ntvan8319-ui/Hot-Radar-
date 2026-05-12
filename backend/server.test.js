@@ -59,6 +59,30 @@ test("buildHome returns top cards and category rankings", () => {
   assert.equal(home.trend.length, 24);
 });
 
+test("buildHome includes category top 10 cards", () => {
+  const generatedCards = Array.from({ length: 12 }, (_, index) => ({
+    id: `finance:${index}`,
+    type: "article",
+    category: "finance",
+    source: "sample",
+    title: `Finance ${index}`,
+    summary: "sample",
+    url: "https://example.com",
+    published_at: "2026-05-08T10:00:00+08:00",
+    hot_score: 100 - index,
+    metrics: {},
+    detail: {},
+  }));
+  const { cards } = normalizeCards(generatedCards);
+  const home = buildHome(cards, new Date("2026-05-08T12:00:00+08:00"));
+  const finance = home.category_rankings.find((item) => item.category === "finance");
+
+  assert.equal(home.top_cards.length, 10);
+  assert.equal(finance.top_cards.length, 10);
+  assert.equal(finance.top_card_ids.length, 10);
+});
+
+
 test("searchCards finds related cards and builds a summary", () => {
   const { cards } = normalizeCards(sampleCards);
   const result = searchCards(cards, "DeepSeek", 10);

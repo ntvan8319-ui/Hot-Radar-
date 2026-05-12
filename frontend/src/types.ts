@@ -124,6 +124,12 @@ export interface SearchResponse {
 export interface DigestResponse {
   scope: string;
   cards: HotspotItem[];
+  category_digests?: Array<{
+    category: ContentCategory;
+    label: string;
+    cards: HotspotItem[];
+    ai_prompt?: unknown;
+  }>;
   ai_prompt?: unknown;
 }
 

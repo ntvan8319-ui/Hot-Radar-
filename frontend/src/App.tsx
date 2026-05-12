@@ -9,7 +9,9 @@ import SideNavBar from './layout/SideNavBar';
 import TopNavBar from './layout/TopNavBar';
 import {
   AiSummary,
+  CATEGORY_LABELS,
   CardDetailResponse,
+  ContentCategory,
   HomeResponse,
   HotspotItem,
   SearchResponse,
@@ -17,6 +19,7 @@ import {
 } from './types';
 
 type ViewMode = 'home' | 'search' | 'detail';
+type RankingScope = 'all' | ContentCategory;
 
 export default function App() {
   const [home, setHome] = useState<HomeResponse | null>(null);
@@ -24,6 +27,7 @@ export default function App() {
   const [selectedDetail, setSelectedDetail] = useState<CardDetailResponse | null>(null);
   const [searchResult, setSearchResult] = useState<SearchResponse | null>(null);
   const [mode, setMode] = useState<ViewMode>('home');
+  const [rankingScope, setRankingScope] = useState<RankingScope>('all');
   const [status, setStatus] = useState<'idle' | 'loading' | 'refreshing'>('idle');
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +65,7 @@ export default function App() {
       setCards(homeResponse.top_cards || []);
       setSearchResult(null);
       setMode('home');
+      setRankingScope('all');
 
       const firstCard = homeResponse.top_cards?.[0];
       if (firstCard) {
@@ -90,6 +95,7 @@ export default function App() {
     setStatus('loading');
     setError(null);
     setMode('search');
+    setRankingScope('all');
     try {
       const result = await api.search(query);
       setSearchResult(result);
@@ -119,6 +125,32 @@ export default function App() {
   const selectedCard = selectedDetail?.card;
   const aiSummary: AiSummary | undefined = searchResult?.ai_summary;
   const isBusy = status === 'loading' || status === 'refreshing';
+  const rankingCards = useMemo(() => {
+    if (mode === 'search') return cards;
+    if (rankingScope === 'all') return home?.top_cards || cards;
+    return home?.category_rankings.find((item) => item.category === rankingScope)?.top_cards || [];
+  }, [cards, home?.category_rankings, home?.top_cards, mode, rankingScope]);
+  const rankingTabs = useMemo(() => {
+    if (mode === 'search' || !home) return undefined;
+
+    return [
+      {
+        id: 'all',
+        label: '综合',
+        count: home.top_cards?.length || 0,
+      },
+      ...home.category_rankings.map((item) => ({
+        id: item.category,
+        label: CATEGORY_LABELS[item.category],
+        count: item.count,
+      })),
+    ];
+  }, [home, mode]);
+  const rankingTitle = mode === 'search'
+    ? '搜索结果'
+    : rankingScope === 'all'
+      ? '综合热点 TOP 10'
+      : `${CATEGORY_LABELS[rankingScope]}热点 TOP 10`;
 
   const metricCards = useMemo(() => [
     {
@@ -202,10 +234,13 @@ export default function App() {
             onSelectRelated={loadDetail}
           />
           <RankingTable
-            cards={cards}
+            cards={rankingCards}
             selectedId={selectedCard?.id}
-            title={mode === 'search' ? '搜索结果' : '热点排行 TOP 10'}
+            title={rankingTitle}
             emptyLabel={isBusy ? '正在读取后端数据...' : '暂无热点数据'}
+            tabs={rankingTabs}
+            activeTab={rankingScope}
+            onTabChange={(tabId) => setRankingScope(tabId as RankingScope)}
             onSelect={loadDetail}
           />
         </div>

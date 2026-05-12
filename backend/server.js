@@ -3,6 +3,7 @@ const { URL } = require("node:url");
 
 const {
   buildHome,
+  CATEGORY_LABELS,
   filterCards,
   limitCards,
   loadCards,
@@ -121,20 +122,24 @@ function createServer() {
 
       if (route === "GET /api/digest") {
         const { cards } = loadCards();
+        const category = url.searchParams.get("category");
+        const limit = url.searchParams.get("limit") || 10;
+        const audience = url.searchParams.get("audience") || "项目成员";
         const filtered = filterCards(cards, {
-          category: url.searchParams.get("category"),
+          category,
           type: url.searchParams.get("type"),
           source: url.searchParams.get("source"),
         });
-        const digestCards = limitCards(filtered, url.searchParams.get("limit") || 10);
+        const digestCards = limitCards(filtered, limit);
 
         sendJson(res, 200, {
-          scope: url.searchParams.get("category") || "all",
+          scope: category || "all",
           cards: digestCards,
           ai_prompt: buildDigestPrompt(digestCards, {
-            scope: url.searchParams.get("category") || "全站",
-            audience: url.searchParams.get("audience") || "项目成员",
+            scope: category ? CATEGORY_LABELS[category] || category : "全站",
+            audience,
           }),
+          category_digests: category ? undefined : buildCategoryDigests(cards, limit, audience),
         });
         return;
       }
@@ -246,6 +251,25 @@ function parseSourceIds(value) {
   return String(value)
     .split(",")
     .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function buildCategoryDigests(cards, limit, audience) {
+  return Object.keys(CATEGORY_LABELS)
+    .map((category) => {
+      const categoryCards = limitCards(filterCards(cards, { category }), limit);
+      if (categoryCards.length === 0) return null;
+
+      return {
+        category,
+        label: CATEGORY_LABELS[category],
+        cards: categoryCards,
+        ai_prompt: buildDigestPrompt(categoryCards, {
+          scope: CATEGORY_LABELS[category],
+          audience,
+        }),
+      };
+    })
     .filter(Boolean);
 }
 
