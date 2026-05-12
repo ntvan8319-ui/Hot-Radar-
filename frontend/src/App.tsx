@@ -29,6 +29,7 @@ export default function App() {
   const [searchResult, setSearchResult] = useState<SearchResponse | null>(null);
   const [mode, setMode] = useState<ViewMode>('home');
   const [rankingScope, setRankingScope] = useState<RankingScope>('all');
+  const [isAgentCollapsed, setIsAgentCollapsed] = useState(false);
   const [status, setStatus] = useState<'idle' | 'loading' | 'refreshing'>('idle');
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -231,9 +232,18 @@ export default function App() {
         currentQuery={searchResult?.query}
       />
       <SideNavBar healthLabel={healthLabel} apiBaseUrl={api.baseUrl} />
-      <AgentPanel summary={aiSummary} selectedCard={selectedCard} mode={mode} isLoading={detailLoading || isBusy} />
+      <AgentPanel
+        summary={aiSummary}
+        selectedCard={selectedCard}
+        relatedCards={selectedDetail?.related_cards || []}
+        mode={mode}
+        isLoading={detailLoading || isBusy}
+        isCollapsed={isAgentCollapsed}
+        onToggle={() => setIsAgentCollapsed((value) => !value)}
+        onSelectRelated={loadDetail}
+      />
 
-      <main className="ml-[var(--spacing-sidebar-width)] mr-[var(--spacing-agent-width)] min-h-screen p-[var(--spacing-gutter)] pt-[calc(var(--spacing-header-height)+var(--spacing-gutter))]">
+      <main className={`ml-[var(--spacing-sidebar-width)] min-h-screen p-[var(--spacing-gutter)] pt-[calc(var(--spacing-header-height)+var(--spacing-gutter))] transition-[margin] duration-200 ${isAgentCollapsed ? 'mr-0' : 'mr-[var(--spacing-agent-width)]'}`}>
         {error && (
           <div className="mb-4 rounded-lg border border-risk-high/20 bg-risk-high/5 px-4 py-3 text-sm text-risk-high">
             {error}

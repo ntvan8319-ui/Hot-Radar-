@@ -1,5 +1,4 @@
-import {ExternalLink, Eye, GitFork, Heart, MessageCircle, Share2, Star} from 'lucide-react';
-import type {ReactNode} from 'react';
+import {ExternalLink, Flame, Sparkles} from 'lucide-react';
 import {
   CATEGORY_LABELS,
   formatDateTime,
@@ -18,7 +17,7 @@ interface HotspotDetailViewProps {
   onSelectRelated: (card: HotspotItem) => void;
 }
 
-export default function HotspotDetailView({card, relatedCards, isLoading, error, onSelectRelated}: HotspotDetailViewProps) {
+export default function HotspotDetailView({card, isLoading, error}: HotspotDetailViewProps) {
   if (isLoading) {
     return (
       <section className="col-span-7 flex h-full items-center justify-center rounded-lg border border-border-subtle bg-surface-panel shadow-sm">
@@ -45,7 +44,6 @@ export default function HotspotDetailView({card, relatedCards, isLoading, error,
 
   const detail = card.detail || {};
   const points = Array.isArray(detail.main_points) ? detail.main_points : [];
-  const visibleMetrics = buildVisibleMetrics(card.metrics || {});
 
   return (
     <section className="col-span-7 flex h-full flex-col overflow-hidden rounded-lg border border-border-subtle bg-surface-panel shadow-sm">
@@ -73,125 +71,64 @@ export default function HotspotDetailView({card, relatedCards, isLoading, error,
         </div>
       </div>
 
-      <div className="hide-scrollbar grid flex-1 grid-cols-1 gap-6 overflow-y-auto p-6 lg:grid-cols-2">
-        <div className="space-y-5">
-          <section>
-            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-on-surface-variant">热点解释</h4>
-            <div className="space-y-3 text-sm leading-relaxed text-on-surface">
-              <p>{detail.what || card.summary || '暂无结构化说明。'}</p>
-              {detail.why_hot && (
-                <p>
-                  <span className="font-semibold text-primary">为什么热：</span>
-                  {detail.why_hot}
-                </p>
-              )}
+      <div className="hide-scrollbar flex-1 overflow-y-auto p-6">
+        <section className="rounded-lg border border-secondary/20 bg-surface-bright p-5">
+          <div className="mb-4 flex items-center gap-2">
+            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-secondary">
+              <Sparkles className="h-4 w-4 text-white" />
             </div>
-          </section>
+            <div>
+              <h4 className="text-sm font-bold text-secondary">原文火爆核心</h4>
+              <p className="text-xs text-on-surface-variant">基于标题、热度、排名与结构化摘要生成</p>
+            </div>
+          </div>
 
-          <section>
-            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-on-surface-variant">主要观点</h4>
-            {points.length > 0 ? (
-              <ul className="space-y-2">
-                {points.map((point, index) => (
-                  <li key={`${point}-${index}`} className="rounded-md bg-surface px-3 py-2 text-sm text-on-surface">
+          <p className="text-base leading-relaxed text-on-surface">{detail.what || card.summary || '暂无结构化说明。'}</p>
+
+          <div className="mt-4 rounded-md border-l-2 border-primary bg-primary/5 p-3">
+            <p className="text-xs font-bold text-primary">为什么火</p>
+            <p className="mt-1 text-sm leading-relaxed text-on-surface-variant">
+              {detail.why_hot || `该内容来自${getSourceLabel(card.source)}，综合热度为 ${formatNumber(card.hot_score)}。`}
+            </p>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+            <Signal label="综合热度" value={formatNumber(card.hot_score)} />
+            <Signal label="核心指标" value={getPrimaryMetric(card.metrics || {})} />
+            <Signal label="来源排名" value={card.rank ? `#${card.rank}` : '暂无'} />
+          </div>
+
+          {points.length > 0 && (
+            <div className="mt-5">
+              <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-on-surface-variant">核心看点</h4>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {points.slice(0, 4).map((point, index) => (
+                  <div key={`${point}-${index}`} className="rounded-md bg-white px-3 py-3 text-sm leading-relaxed text-on-surface shadow-sm">
+                    <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded bg-secondary/10 text-xs font-bold text-secondary">
+                      {index + 1}
+                    </span>
                     {point}
-                  </li>
+                  </div>
                 ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-on-surface-variant">后端暂未提供观点拆解。</p>
-            )}
-          </section>
-
-          <section className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <Insight label="风险" value={detail.risk} tone="risk" />
-            <Insight label="机会" value={detail.opportunity} tone="opportunity" />
-          </section>
-        </div>
-
-        <div className="space-y-5">
-          <section>
-            <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-on-surface-variant">平台指标</h4>
-            <div className="grid grid-cols-2 gap-3">
-              <Metric label="综合热度" value={formatNumber(card.hot_score)} />
-              <Metric label="核心指标" value={getPrimaryMetric(card.metrics || {})} />
-              {visibleMetrics.map((metric) => (
-                <div key={metric.label} className="contents">
-                  <Metric label={metric.label} value={metric.value} icon={metric.icon} />
-                </div>
-              ))}
-              {visibleMetrics.length === 0 && (
-                <div className="col-span-2 rounded-md bg-surface px-3 py-2 text-xs leading-relaxed text-on-surface-variant">
-                  当前来源暂未提供点赞、评论、分享等互动指标。
-                </div>
-              )}
-              <Metric label="来源排名" value={card.rank ? `#${card.rank}` : '暂无'} />
+              </div>
             </div>
-          </section>
+          )}
 
-          <section>
-            <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-on-surface-variant">相关热点</h4>
-            <div className="space-y-2">
-              {relatedCards.length === 0 ? (
-                <p className="text-sm text-on-surface-variant">暂无相关热点。</p>
-              ) : (
-                relatedCards.map((item) => (
-                  <button
-                    key={item.id}
-                    className="w-full rounded-md border border-border-subtle bg-surface p-3 text-left transition-colors hover:border-primary/50 hover:bg-primary/5"
-                    onClick={() => onSelectRelated(item)}
-                  >
-                    <p className="truncate text-sm font-semibold text-on-surface">{item.title}</p>
-                    <p className="mt-1 truncate text-xs text-on-surface-variant">
-                      {CATEGORY_LABELS[item.category]} · {getSourceLabel(item.source)} · {formatNumber(item.hot_score)}
-                    </p>
-                  </button>
-                ))
-              )}
-            </div>
-          </section>
-        </div>
+          <div className="mt-5 flex items-center gap-2 rounded-md bg-heat-warning/10 px-3 py-2 text-sm text-on-surface">
+            <Flame className="h-4 w-4 flex-shrink-0 text-heat-warning" />
+            <span>风险、机会、平台指标和相关热点已移到右侧 AI 分析面板，便于集中查看。</span>
+          </div>
+        </section>
       </div>
     </section>
   );
 }
 
-function buildVisibleMetrics(metrics: HotspotItem['metrics']) {
-  const items = [
-    {label: '浏览', value: metrics.views, icon: <Eye className="h-3.5 w-3.5" />},
-    {label: '点赞', value: metrics.likes, icon: <Heart className="h-3.5 w-3.5" />},
-    {label: '评论', value: metrics.comments, icon: <MessageCircle className="h-3.5 w-3.5" />},
-    {label: '分享', value: metrics.shares, icon: <Share2 className="h-3.5 w-3.5" />},
-    {label: 'Star', value: metrics.stars, icon: <Star className="h-3.5 w-3.5" />},
-    {label: 'Fork', value: metrics.forks, icon: <GitFork className="h-3.5 w-3.5" />},
-  ];
-
-  return items
-    .filter((item) => typeof item.value === 'number' && item.value > 0)
-    .map((item) => ({
-      label: item.label,
-      value: formatNumber(item.value),
-      icon: item.icon,
-    }));
-}
-
-function Insight({label, value, tone}: {label: string; value?: string; tone: 'risk' | 'opportunity'}) {
+function Signal({label, value}: {label: string; value: string}) {
   return (
-    <div className={`rounded-md border px-3 py-3 ${tone === 'risk' ? 'border-risk-high/20 bg-risk-high/5' : 'border-trend-up/20 bg-trend-up/5'}`}>
-      <p className={`mb-1 text-xs font-bold ${tone === 'risk' ? 'text-risk-high' : 'text-trend-up'}`}>{label}</p>
-      <p className="text-sm leading-relaxed text-on-surface-variant">{value || '暂无'}</p>
-    </div>
-  );
-}
-
-function Metric({label, value, icon}: {label: string; value: string; icon?: ReactNode}) {
-  return (
-    <div className="rounded-md bg-surface px-3 py-2">
+    <div className="rounded-md bg-white px-3 py-3 shadow-sm">
       <p className="text-[11px] text-on-surface-variant">{label}</p>
-      <p className="mt-1 flex items-center gap-1 text-sm font-bold text-on-surface">
-        {icon}
-        {value}
-      </p>
+      <p className="mt-1 truncate text-base font-bold text-on-surface">{value}</p>
     </div>
   );
 }
