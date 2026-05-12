@@ -22,17 +22,35 @@ Implemented backend:
 - Zero-dependency Node.js HTTP API.
 - Standard Card loading, validation, sorting, filtering, and merging.
 - Home aggregation API.
-- Detail API with related cards and AI prompt.
+- Detail API with related cards, AI prompt, and model-backed `ai_summary` when configured.
 - Search API with rule-based summary and AI prompt.
-- Digest API with scheduled summary prompt.
+- Digest API with scheduled summary prompt and model-backed `ai_summary` when configured.
 - Collector pipeline.
 - Real collector adapters:
   - `weibo-hot-search`
   - `bilibili-popular`
   - `newsnow-hotlists` (NewsNow proxy: Baidu, Toutiao, Weibo, Zhihu, The Paper, Ifeng, Tieba, Douyin, Bilibili hot search, CLS, WallstreetCN)
-- Tests for backend card logic, prompt modes, and collectors.
+- OpenAI-compatible AI client for hotspot detail and digest summaries.
+- Tests for backend card logic, prompt modes, collectors, and AI client behavior.
 
-Frontend is not implemented yet. The `frontend/` folder is the intended place for the React/Vite app.
+Implemented frontend:
+
+- React/Vite dashboard in `frontend/`.
+- API client reads `VITE_API_BASE_URL`, defaulting to `http://localhost:8000`.
+- Home dashboard reads `/api/home`.
+- Card detail reads `/api/cards/:id`.
+- Ranking table supports global TOP 10 and category TOP 10 tabs.
+- Right-side AI panel uses `selectedDetail.ai_summary` first, then falls back to existing card detail/rule content.
+- Source ids are displayed with Chinese labels.
+
+Current AI boundary:
+
+- AI keys live only in local/server `.env`; never commit them.
+- Frontend must not read or store AI keys.
+- The same backend AI provider can serve hotspot detail and scheduled digest summaries; prompt modes keep the tasks separate.
+- Search aggregation is currently being worked on separately by the frontend side, so avoid changing its interaction flow unless coordinated.
+
+See `docs/collaboration-log.md` for the latest handoff notes.
 
 ## Directory Ownership
 
@@ -190,5 +208,6 @@ Search is hotspot search, not chat. Button copy should be "搜索", not "发送"
 - `docs/api.md`: frontend/backend data contract.
 - `docs/data-sources.md`: source mapping and collector status.
 - `docs/frontend-handoff.md`: human-readable frontend handoff.
+- `docs/collaboration-log.md`: dated implementation and collaboration notes.
 - `backend/README.md`: backend usage.
 - `frontend/README.md`: frontend setup plan.
