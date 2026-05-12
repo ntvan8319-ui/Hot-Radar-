@@ -32,9 +32,8 @@ export default function AgentPanel({
   onSelectRelated,
 }: AgentPanelProps) {
   const detail = selectedCard?.detail || {};
-  const points = summary?.main_points || detail.main_points || [];
-  const title = mode === 'search' ? '搜索摘要' : '热点解释';
-  const description = isLoading ? '正在读取数据...' : '基于当前卡片与搜索结果生成';
+  const analysis = buildAnalysis(summary, detail, selectedCard);
+  const description = isLoading ? '正在读取数据...' : mode === 'search' ? '基于当前搜索结果生成舆情分析' : '基于当前卡片生成舆情分析';
   const visibleMetrics = buildVisibleMetrics(selectedCard);
 
   if (isCollapsed) {
@@ -74,29 +73,53 @@ export default function AgentPanel({
       </div>
 
       <div className="hide-scrollbar flex-1 overflow-y-auto bg-surface-bright p-4">
-        <PanelSection icon={<Sparkles className="h-3 w-3 text-white" />} title={title}>
-          {isLoading ? (
+        {isLoading ? (
+          <PanelSection icon={<Sparkles className="h-3 w-3 text-white" />} title="AI 舆情分析">
             <p className="text-sm text-on-surface-variant">正在整理当前热点信息...</p>
-          ) : (
-            <div className="space-y-3">
-              <p className="text-sm leading-relaxed text-on-surface">
-                {summary?.what || detail.what || selectedCard?.summary || '选择一个热点或发起搜索后，这里会展示后端返回的分析。'}
-              </p>
-              {(summary?.why_hot || detail.why_hot) && (
-                <InsightCard label="为什么值得关注" value={summary?.why_hot || detail.why_hot} tone="info" />
-              )}
-              {points.length > 0 && (
-                <div className="space-y-2">
-                  {points.slice(0, 4).map((point, index) => (
-                    <div key={`${point}-${index}`} className="contents">
-                      <InsightCard label={`观察 ${index + 1}`} value={point} tone="info" />
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </PanelSection>
+          </PanelSection>
+        ) : (
+          <>
+            <PanelSection icon={<Sparkles className="h-3 w-3 text-white" />} title="拨开迷雾">
+              <p className="text-sm leading-relaxed text-on-surface">{analysis.tldr}</p>
+            </PanelSection>
+
+            <PanelSection title="探针">
+              <div className="space-y-2">
+                <InsightCard label="主要情绪" value={analysis.sentiment.primaryEmotion} tone="info" />
+                <InsightCard label="争议焦点" value={analysis.sentiment.focus} tone="info" />
+                {analysis.sentiment.opposingViews.map((view, index) => (
+                  <div key={`${view.side}-${index}`} className="contents">
+                    <InsightCard
+                      label={view.side || `观点 ${index + 1}`}
+                      value={[view.view, view.estimated_share && `占比：${view.estimated_share}`, view.evidence && `依据：${view.evidence}`]
+                        .filter(Boolean)
+                        .join('；')}
+                      tone="info"
+                    />
+                  </div>
+                ))}
+                {analysis.sentiment.dataNote && <p className="text-[11px] leading-relaxed text-on-surface-variant">{analysis.sentiment.dataNote}</p>}
+              </div>
+            </PanelSection>
+
+            <PanelSection title="关联追踪">
+              <div className="space-y-3">
+                <p className="text-sm leading-relaxed text-on-surface">{analysis.impact.summary}</p>
+                <TagList label="影响面" items={analysis.impact.affectedAreas} />
+                <TagList label="次生风险" items={analysis.impact.secondaryRisks} tone="risk" />
+                {analysis.impact.uncertainty && <p className="text-[11px] leading-relaxed text-on-surface-variant">{analysis.impact.uncertainty}</p>}
+              </div>
+            </PanelSection>
+
+            <PanelSection title="落地建议">
+              <div className="space-y-3">
+                <p className="text-sm leading-relaxed text-on-surface">{analysis.advice.summary}</p>
+                <ActionList items={analysis.advice.items} />
+                {analysis.advice.urgency && <Metric label="紧急程度" value={analysis.advice.urgency} />}
+              </div>
+            </PanelSection>
+          </>
+        )}
 
         {selectedCard && (
           <PanelSection title="平台指标">
@@ -110,15 +133,6 @@ export default function AgentPanel({
                   <Metric label={metric.label} value={metric.value} />
                 </div>
               ))}
-            </div>
-          </PanelSection>
-        )}
-
-        {(summary?.risk || detail.risk || summary?.opportunity || detail.opportunity) && (
-          <PanelSection title="风险与机会">
-            <div className="space-y-2">
-              {(summary?.risk || detail.risk) && <InsightCard label="风险" value={summary?.risk || detail.risk} tone="risk" />}
-              {(summary?.opportunity || detail.opportunity) && <InsightCard label="机会" value={summary?.opportunity || detail.opportunity} tone="opportunity" />}
             </div>
           </PanelSection>
         )}
@@ -151,6 +165,46 @@ export default function AgentPanel({
   );
 }
 
+function buildAnalysis(summary: AiSummary | undefined, detail: HotspotItem['detail'], selectedCard?: HotspotItem) {
+  const points = summary?.main_points || detail.main_points || [];
+  const fallbackTldr = summary?.tldr || summary?.what || detail.what || selectedCard?.summary || '选择一个热点后，这里会展示后端返回的舆情分析。';
+  const fallbackFocus = summary?.why_hot || detail.why_hot || points[0] || '当前数据主要来自榜单、标题、摘要和相关卡片，暂不足以还原完整评论区分歧。';
+  const fallbackRisk = summary?.risk || detail.risk || '需要结合原始链接、正文和评论区继续复核，避免把榜单热度误判为事实结论。';
+  const fallbackAdvice = summary?.opportunity || detail.opportunity || '先加入观察列表，持续监测相关来源和衍生词条变化。';
+
+  return {
+    tldr: fallbackTldr,
+    sentiment: {
+      primaryEmotion: summary?.sentiment_focus?.primary_emotion || summary?.sentiment || 'unknown',
+      focus: summary?.sentiment_focus?.focus || fallbackFocus,
+      opposingViews: summary?.sentiment_focus?.opposing_views || [],
+      dataNote: summary?.sentiment_focus?.data_note || (!summary?.sentiment_focus ? '缺少评论区或正文语料时，情绪判断仅作低置信参考。' : ''),
+    },
+    impact: {
+      summary: summary?.impact_prediction?.summary || fallbackRisk,
+      affectedAreas: nonEmptyList(summary?.impact_prediction?.affected_areas, [
+        selectedCard ? CATEGORY_LABELS[selectedCard.category] : '',
+        selectedCard ? getSourceLabel(selectedCard.source) : '',
+      ]),
+      secondaryRisks: nonEmptyList(summary?.impact_prediction?.secondary_risks, fallbackRisk ? [fallbackRisk] : []),
+      uncertainty: summary?.impact_prediction?.uncertainty || '',
+    },
+    advice: {
+      summary: summary?.action_advice?.summary || fallbackAdvice,
+      items: nonEmptyList(summary?.action_advice?.items, points.length > 0 ? points.slice(0, 3) : [fallbackAdvice]),
+      urgency: summary?.action_advice?.urgency || '',
+    },
+  };
+}
+
+function nonEmptyList(primary: Array<string | undefined> | undefined, fallback: Array<string | undefined>) {
+  const values = (primary && primary.length > 0 ? primary : fallback)
+    .map((item) => String(item || '').trim())
+    .filter(Boolean);
+
+  return [...new Set(values)].slice(0, 5);
+}
+
 function PanelSection({title, icon, children}: {title: string; icon?: ReactNode; children: ReactNode}) {
   return (
     <section className="mb-4 rounded-lg border border-secondary/20 bg-white p-4 shadow-sm">
@@ -160,6 +214,40 @@ function PanelSection({title, icon, children}: {title: string; icon?: ReactNode;
       </div>
       {children}
     </section>
+  );
+}
+
+function TagList({label, items, tone = 'info'}: {label: string; items: string[]; tone?: 'info' | 'risk'}) {
+  if (items.length === 0) return null;
+
+  const toneClass = tone === 'risk' ? 'bg-risk-high/5 text-risk-high' : 'bg-secondary/5 text-secondary';
+
+  return (
+    <div>
+      <p className="mb-2 text-xs font-bold text-on-surface">{label}</p>
+      <div className="flex flex-wrap gap-2">
+        {items.map((item) => (
+          <span key={item} className={`rounded px-2 py-1 text-[11px] font-semibold ${toneClass}`}>
+            {item}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ActionList({items}: {items: string[]}) {
+  if (items.length === 0) return null;
+
+  return (
+    <div className="space-y-2">
+      {items.slice(0, 4).map((item, index) => (
+        <div key={`${item}-${index}`} className="rounded-md border border-secondary/10 bg-secondary/5 p-2">
+          <p className="text-[11px] font-bold text-secondary">行动 {index + 1}</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-on-surface-variant">{item}</p>
+        </div>
+      ))}
+    </div>
   );
 }
 

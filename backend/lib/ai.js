@@ -134,17 +134,113 @@ function buildUserMessage(prompt) {
 
 function normalizeAiSummary(value) {
   const input = value && typeof value === "object" ? value : {};
+  const tldr = stringOrEmpty(input.tldr || input.what || input.summary || input.headline);
+  const sentimentFocus = normalizeSentimentFocus(input.sentiment_focus || input.sentiment_analysis || input.sentiment);
+  const impactPrediction = normalizeImpactPrediction(input.impact_prediction || input.impact || {
+    summary: input.risk || input.risks,
+  });
+  const actionAdvice = normalizeActionAdvice(input.action_advice || input.advice || {
+    summary: input.opportunity || input.opportunities || input.action_hint,
+  });
 
   return {
-    what: stringOrEmpty(input.what || input.summary || input.headline),
+    tldr,
+    sentiment_focus: sentimentFocus,
+    impact_prediction: impactPrediction,
+    action_advice: actionAdvice,
+    what: stringOrEmpty(input.what) || tldr,
     why_hot: stringOrEmpty(input.why_hot || input.reason || input.action_hint),
-    sentiment: stringOrEmpty(input.sentiment),
+    sentiment: stringOrEmpty(input.sentiment) || sentimentFocus.primary_emotion,
     main_points: normalizeStringList(input.main_points || input.observations || input.top_items),
-    risk: normalizeRisk(input.risk || input.risks),
-    opportunity: normalizeOpportunity(input.opportunity || input.opportunities),
+    risk: normalizeRisk(input.risk || input.risks) || impactPrediction.summary,
+    opportunity: normalizeOpportunity(input.opportunity || input.opportunities) || actionAdvice.summary,
     recommended_card_ids: normalizeStringList(input.recommended_card_ids),
     confidence: stringOrEmpty(input.confidence),
     raw_model_output: input,
+  };
+}
+
+function normalizeSentimentFocus(value) {
+  if (typeof value === "string") {
+    return {
+      primary_emotion: value.trim(),
+      focus: "",
+      opposing_views: [],
+      data_note: "",
+    };
+  }
+
+  const input = value && typeof value === "object" ? value : {};
+  return {
+    primary_emotion: stringOrEmpty(input.primary_emotion || input.primary || input.label || input.emotion),
+    focus: stringOrEmpty(input.focus || input.summary || input.dispute || input.why),
+    opposing_views: normalizeOpposingViews(input.opposing_views || input.sides || input.viewpoints),
+    data_note: stringOrEmpty(input.data_note || input.note || input.missing_info),
+    confidence: stringOrEmpty(input.confidence),
+  };
+}
+
+function normalizeOpposingViews(value) {
+  if (!Array.isArray(value)) return [];
+
+  return value
+    .map((item) => {
+      if (typeof item === "string") {
+        return {
+          side: "",
+          view: item.trim(),
+          evidence: "",
+          estimated_share: "",
+        };
+      }
+
+      if (!item || typeof item !== "object") return null;
+
+      return {
+        side: stringOrEmpty(item.side || item.name || item.group),
+        view: stringOrEmpty(item.view || item.summary || item.point),
+        evidence: stringOrEmpty(item.evidence || item.reason || item.source),
+        estimated_share: stringOrEmpty(item.estimated_share || item.share || item.ratio),
+      };
+    })
+    .filter((item) => item && (item.side || item.view || item.evidence))
+    .slice(0, 4);
+}
+
+function normalizeImpactPrediction(value) {
+  if (typeof value === "string") {
+    return {
+      summary: value.trim(),
+      affected_areas: [],
+      secondary_risks: [],
+      uncertainty: "",
+    };
+  }
+
+  const input = value && typeof value === "object" ? value : {};
+  return {
+    summary: stringOrEmpty(input.summary || input.overview || input.risk),
+    affected_areas: normalizeStringList(input.affected_areas || input.affected || input.industries || input.targets),
+    secondary_risks: normalizeStringList(input.secondary_risks || input.risks || input.followups),
+    uncertainty: stringOrEmpty(input.uncertainty || input.data_note || input.note),
+  };
+}
+
+function normalizeActionAdvice(value) {
+  if (typeof value === "string") {
+    return {
+      summary: value.trim(),
+      items: value.trim() ? [value.trim()] : [],
+      urgency: "",
+    };
+  }
+
+  const input = value && typeof value === "object" ? value : {};
+  const summary = stringOrEmpty(input.summary || input.overview || input.action_hint);
+  return {
+    summary,
+    items: normalizeStringList(input.items || input.actions || input.next_actions || input.advice),
+    urgency: stringOrEmpty(input.urgency || input.priority),
   };
 }
 
@@ -164,12 +260,12 @@ function normalizeStringList(value) {
 }
 
 function normalizeRisk(value) {
-  if (Array.isArray(value)) return normalizeStringList(value).join("；");
+  if (Array.isArray(value)) return normalizeStringList(value).join("; ");
   return stringOrEmpty(value);
 }
 
 function normalizeOpportunity(value) {
-  if (Array.isArray(value)) return normalizeStringList(value).join("；");
+  if (Array.isArray(value)) return normalizeStringList(value).join("; ");
   return stringOrEmpty(value);
 }
 

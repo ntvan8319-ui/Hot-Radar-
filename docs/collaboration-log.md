@@ -26,6 +26,7 @@ This file records implementation changes that matter for handoff between Xiaofei
 - React/Vite frontend is now implemented under `frontend/`.
 - The dashboard reads backend APIs instead of only static mock data.
 - The right-side AI panel now prioritizes `selectedDetail.ai_summary`, then falls back to the existing rule/card detail content.
+- The right-side AI panel is being shaped around four product modules: TL;DR core event, sentiment/focus, impact prediction, and actionable advice.
 - Added global TOP 10 and per-category ranking tabs.
 - Hid empty interaction metrics such as likes/comments/shares when platforms do not provide them.
 - Replaced raw source ids such as `weibo` and `zhihu` with Chinese display labels.
@@ -52,6 +53,7 @@ AI_MODEL=mimo-v2.5-pro
 
 - Real API key value is intentionally not recorded.
 - The same model can serve hotspot detail summaries and scheduled digest summaries; different prompt modes separate the tasks.
+- Hotspot detail AI output should prefer structured fields: `tldr`, `sentiment_focus`, `impact_prediction`, and `action_advice`, while keeping legacy `what/why_hot/main_points/risk/opportunity` as fallback compatibility.
 
 ### Verification
 

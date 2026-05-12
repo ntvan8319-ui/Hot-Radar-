@@ -101,8 +101,33 @@ export interface CardsResponse {
 }
 
 export interface AiSummary {
+  tldr?: string;
+  sentiment_focus?: {
+    primary_emotion?: string;
+    focus?: string;
+    opposing_views?: Array<{
+      side?: string;
+      view?: string;
+      evidence?: string;
+      estimated_share?: string;
+    }>;
+    data_note?: string;
+    confidence?: string;
+  };
+  impact_prediction?: {
+    summary?: string;
+    affected_areas?: string[];
+    secondary_risks?: string[];
+    uncertainty?: string;
+  };
+  action_advice?: {
+    summary?: string;
+    items?: string[];
+    urgency?: string;
+  };
   what?: string;
   why_hot?: string;
+  sentiment?: string;
   main_points?: string[];
   risk?: string;
   opportunity?: string;

@@ -102,6 +102,10 @@ test("AI prompt builders return separate modes", () => {
   assert.equal(searchPrompt.mode, "search_aggregate");
   assert.equal(digestPrompt.mode, "scheduled_digest");
   assert.ok(detailPrompt.user.includes(cards[0].id));
+  assert.ok(detailPrompt.expected_output_schema.tldr);
+  assert.ok(detailPrompt.expected_output_schema.sentiment_focus);
+  assert.ok(detailPrompt.expected_output_schema.impact_prediction);
+  assert.ok(detailPrompt.expected_output_schema.action_advice);
   assert.ok(searchPrompt.user.includes("DeepSeek"));
   assert.ok(digestPrompt.expected_output_schema.headline);
 });

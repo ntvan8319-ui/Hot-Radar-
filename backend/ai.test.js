@@ -14,6 +14,10 @@ const prompt = {
   system: "You are a test assistant.",
   user: "Summarize the card.",
   expected_output_schema: {
+    tldr: "string",
+    sentiment_focus: {},
+    impact_prediction: {},
+    action_advice: {},
     what: "string",
     why_hot: "string",
     main_points: ["string"],
@@ -57,6 +61,31 @@ test("AI summary generation calls chat completions and normalizes JSON", async (
             {
               message: {
                 content: JSON.stringify({
+                  tldr: "某科技企业因数据合规问题被监管调查。",
+                  sentiment_focus: {
+                    primary_emotion: "质疑",
+                    focus: "争议集中在数据隐私合规风险。",
+                    opposing_views: [
+                      {
+                        side: "质疑方",
+                        view: "担忧平台滥用用户数据。",
+                        evidence: "卡片摘要提到数据合规问题。",
+                        estimated_share: "unknown",
+                      },
+                    ],
+                    data_note: "缺少评论区数据，不能估算占比。",
+                  },
+                  impact_prediction: {
+                    summary: "可能影响同类平台的数据合规信任。",
+                    affected_areas: ["科技", "数据安全"],
+                    secondary_risks: ["监管跟进"],
+                    uncertainty: "需要补充正文和监管公告。",
+                  },
+                  action_advice: {
+                    summary: "建议进入监测列表。",
+                    items: ["复核原始链接", "监测数据安全衍生词"],
+                    urgency: "medium",
+                  },
                   what: "模型生成的热点解释",
                   why_hot: "排名靠前，平台热度高。",
                   main_points: ["观察一", "观察二"],
@@ -78,6 +107,10 @@ test("AI summary generation calls chat completions and normalizes JSON", async (
   assert.equal(calls[0].options.method, "POST");
   assert.equal(calls[0].options.headers.authorization, "Bearer test-key");
   assert.equal(result.meta.status, "ok");
+  assert.equal(result.summary.tldr, "某科技企业因数据合规问题被监管调查。");
+  assert.equal(result.summary.sentiment_focus.primary_emotion, "质疑");
+  assert.equal(result.summary.impact_prediction.affected_areas[1], "数据安全");
+  assert.deepEqual(result.summary.action_advice.items, ["复核原始链接", "监测数据安全衍生词"]);
   assert.equal(result.summary.what, "模型生成的热点解释");
   assert.deepEqual(result.summary.main_points, ["观察一", "观察二"]);
   assert.equal(result.summary.opportunity, "适合进入今日热卡。");

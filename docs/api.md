@@ -289,11 +289,11 @@ AI_DEFAULT_MODEL=
 
 ### Prompt 模式
 
-当前后端先返回 `ai_prompt`，后续接入真实模型时，后端使用这些 prompt 调模型并缓存结果。
+当前后端会在配置 AI 环境变量后调用 OpenAI-compatible 模型，并返回 `ai_summary`。如果没有配置或模型调用失败，前端应使用 `card.detail` / 规则摘要兜底。
 
 | mode | 触发场景 | 目标 |
 |---|---|---|
-| `hotspot_detail` | 用户进入热点详情页 | 分析单个热点：是什么、为什么热、观点、风险、机会、相关卡片。 |
+| `hotspot_detail` | 用户进入热点详情页 | 分析单个热点：核心事实、情绪争议、影响预判、行动建议、相关卡片。 |
 | `search_aggregate` | 用户提交搜索 | 聚合多个搜索结果：共同主题、主要发现、风险、推荐继续看的卡片。 |
 | `scheduled_digest` | 固定推送/日报 | 生成推送标题、摘要、重点热点、风险、机会和行动建议。 |
 
@@ -303,6 +303,31 @@ AI_DEFAULT_MODEL=
 
 ```json
 {
+  "tldr": "一句话核心事件提炼",
+  "sentiment_focus": {
+    "primary_emotion": "焦虑 / 质疑 / 愤怒 / 支持 / 吃瓜 / unknown",
+    "focus": "争议焦点",
+    "opposing_views": [
+      {
+        "side": "支持方",
+        "view": "核心观点",
+        "evidence": "当前 Card 或相关 Card 中的依据",
+        "estimated_share": "unknown"
+      }
+    ],
+    "data_note": "没有评论区或正文数据时说明置信度限制"
+  },
+  "impact_prediction": {
+    "summary": "次生风险或影响面预判",
+    "affected_areas": [],
+    "secondary_risks": [],
+    "uncertainty": "需要补充的数据"
+  },
+  "action_advice": {
+    "summary": "总体行动建议",
+    "items": [],
+    "urgency": "low / medium / high"
+  },
   "what": "这件事是什么",
   "why_hot": "为什么热",
   "sentiment": "positive / neutral / negative / mixed / unknown",
@@ -436,7 +461,7 @@ GET /api/digest?category=finance&limit=10
 
 ## AI Key 环境变量
 
-当前版本还没有真正调用模型，只返回 `ai_prompt` 和规则版 `ai_summary`。接入真实模型时，后端优先使用：
+当前版本已经支持后端调用 OpenAI-compatible 模型。模型 Key 只放本地或服务器 `.env`，前端不能接触 Key。后端优先使用：
 
 ```text
 AI_PROVIDER=

@@ -105,7 +105,7 @@ function createServer() {
 
         const ai_prompt = buildHotspotDetailPrompt(card, related_cards);
         const ai = await generateAiSummary(ai_prompt, {
-          cacheKey: `card-detail:${card.id}:${card.published_at || ""}:${card.hot_score}`,
+          cacheKey: `card-detail:${ai_prompt.version}:${card.id}:${card.published_at || ""}:${card.hot_score}`,
         });
 
         sendJson(res, 200, {
@@ -147,7 +147,7 @@ function createServer() {
           audience,
         });
         const ai = await generateAiSummary(ai_prompt, {
-          cacheKey: `digest:${category || "all"}:${limit}:${digestCards.map((card) => card.id).join("|")}`,
+          cacheKey: `digest:${ai_prompt.version}:${category || "all"}:${limit}:${digestCards.map((card) => card.id).join("|")}`,
         });
 
         sendJson(res, 200, {
