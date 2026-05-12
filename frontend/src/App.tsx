@@ -261,11 +261,11 @@ export default function App() {
             <h1 className="text-xl font-bold tracking-tight">
               {mode === 'search' && searchResult ? `搜索结果：${searchResult.query}` : '今日热点总览'}
             </h1>
-            <p className="mt-1 text-sm text-on-surface-variant">
-              {mode === 'search'
-                ? `返回 ${cards.length} 条相关热点，摘要仅基于当前搜索结果。`
-                : '数据来自后端统一 Card 接口，按 hot_score 排序。'}
-            </p>
+            {mode === 'search' && (
+              <p className="mt-1 text-sm text-on-surface-variant">
+                {`返回 ${cards.length} 条相关热点，摘要仅基于当前搜索结果。`}
+              </p>
+            )}
           </div>
           {status === 'refreshing' && <span className="text-xs font-semibold text-primary">正在刷新...</span>}
         </div>
