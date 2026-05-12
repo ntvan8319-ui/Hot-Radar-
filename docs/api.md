@@ -190,6 +190,17 @@ GET /api/cards/today?category=ai&type=repo&source=github&limit=10
 GET /api/cards/weibo%3Ataobao-free-order
 ```
 
+默认会尝试返回模型生成的 `ai_summary`。如果前端只需要快速渲染左侧详情，可以加 `ai=0` 跳过模型调用：
+
+```text
+GET /api/cards/weibo%3Ataobao-free-order?ai=0
+```
+
+前端推荐流程：
+
+1. 先请求 `?ai=0`，立刻渲染左侧详情和相关热点。
+2. 再请求默认详情接口，异步把 `ai_summary` 填到右侧 AI 分析面板。
+
 ### `GET /api/search?q=关键词`
 
 基于当前 Card 做关键词检索，返回结果卡片和规则版 `ai_summary`。后续接模型时，AI 总结仍只基于检索结果生成。

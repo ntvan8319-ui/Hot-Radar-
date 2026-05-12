@@ -104,6 +104,16 @@ function createServer() {
           .slice(0, 8);
 
         const ai_prompt = buildHotspotDetailPrompt(card, related_cards);
+        const includeAi = shouldIncludeAi(url.searchParams.get("ai"));
+        if (!includeAi) {
+          sendJson(res, 200, {
+            card,
+            related_cards,
+            ai_prompt,
+          });
+          return;
+        }
+
         const ai = await generateAiSummary(ai_prompt, {
           cacheKey: `card-detail:${ai_prompt.version}:${card.id}:${card.published_at || ""}:${card.hot_score}`,
         });
@@ -269,6 +279,11 @@ function parseSourceIds(value) {
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
+}
+
+function shouldIncludeAi(value) {
+  if (value === null || value === undefined) return true;
+  return !["0", "false", "no", "off"].includes(String(value).trim().toLowerCase());
 }
 
 function buildCategoryDigests(cards, limit, audience) {

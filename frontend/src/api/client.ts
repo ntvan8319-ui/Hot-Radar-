@@ -31,7 +31,12 @@ export const api = {
     const suffix = query.toString() ? `?${query}` : '';
     return requestJson<CardsResponse>(`/api/cards/today${suffix}`);
   },
-  cardDetail: (id: string) => requestJson<CardDetailResponse>(`/api/cards/${encodeURIComponent(id)}`),
+  cardDetail: (id: string, options?: { includeAi?: boolean }) => {
+    const params = new URLSearchParams();
+    if (options?.includeAi === false) params.set('ai', '0');
+    const suffix = params.toString() ? `?${params}` : '';
+    return requestJson<CardDetailResponse>(`/api/cards/${encodeURIComponent(id)}${suffix}`);
+  },
   search: (query: string, limit = 20) => {
     const params = new URLSearchParams({ q: query, limit: String(limit) });
     return requestJson<SearchResponse>(`/api/search?${params}`);

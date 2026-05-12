@@ -27,6 +27,8 @@ This file records implementation changes that matter for handoff between Xiaofei
 - The dashboard reads backend APIs instead of only static mock data.
 - The right-side AI panel now prioritizes `selectedDetail.ai_summary`, then falls back to the existing rule/card detail content.
 - The right-side AI panel is being shaped around four product modules: TL;DR core event, sentiment/focus, impact prediction, and actionable advice.
+- Card detail supports `GET /api/cards/:id?ai=0` for fast non-AI rendering. The frontend uses this for the left detail pane, then loads AI analysis asynchronously for the right panel.
+- The actionable advice block is hidden unless the model returns useful advice; generic hotlist fallback text should not be shown as advice.
 - Added global TOP 10 and per-category ranking tabs.
 - Hid empty interaction metrics such as likes/comments/shares when platforms do not provide them.
 - Replaced raw source ids such as `weibo` and `zhihu` with Chinese display labels.

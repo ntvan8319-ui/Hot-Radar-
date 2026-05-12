@@ -1,4 +1,4 @@
-import {ExternalLink, Sparkles} from 'lucide-react';
+import {ExternalLink, FileText} from 'lucide-react';
 import {
   CATEGORY_LABELS,
   formatDateTime,
@@ -74,11 +74,11 @@ export default function HotspotDetailView({card, isLoading, error}: HotspotDetai
         <section className="rounded-lg border border-secondary/20 bg-surface-bright p-5">
           <div className="mb-4 flex items-center gap-2">
             <div className="flex h-7 w-7 items-center justify-center rounded-md bg-secondary">
-              <Sparkles className="h-4 w-4 text-white" />
+              <FileText className="h-4 w-4 text-white" />
             </div>
             <div>
-              <h4 className="text-sm font-bold text-secondary">原文火爆核心</h4>
-              <p className="text-xs text-on-surface-variant">基于标题、热度、排名与结构化摘要生成</p>
+              <h4 className="text-sm font-bold text-secondary">热点原始信息</h4>
+              <p className="text-xs text-on-surface-variant">来自标题、摘要、热度和来源指标</p>
             </div>
           </div>
 

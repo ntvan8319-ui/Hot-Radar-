@@ -79,7 +79,7 @@ export default function AgentPanel({
           </PanelSection>
         ) : (
           <>
-            <PanelSection icon={<Sparkles className="h-3 w-3 text-white" />} title="拨开迷雾">
+            <PanelSection icon={<Sparkles className="h-3 w-3 text-white" />} title="热点总结">
               <p className="text-sm leading-relaxed text-on-surface">{analysis.tldr}</p>
             </PanelSection>
 
@@ -111,13 +111,15 @@ export default function AgentPanel({
               </div>
             </PanelSection>
 
-            <PanelSection title="落地建议">
-              <div className="space-y-3">
-                <p className="text-sm leading-relaxed text-on-surface">{analysis.advice.summary}</p>
-                <ActionList items={analysis.advice.items} />
-                {analysis.advice.urgency && <Metric label="紧急程度" value={analysis.advice.urgency} />}
-              </div>
-            </PanelSection>
+            {analysis.advice && (
+              <PanelSection title="落地建议">
+                <div className="space-y-3">
+                  {analysis.advice.summary && <p className="text-sm leading-relaxed text-on-surface">{analysis.advice.summary}</p>}
+                  <ActionList items={analysis.advice.items} />
+                  {analysis.advice.urgency && <Metric label="紧急程度" value={analysis.advice.urgency} />}
+                </div>
+              </PanelSection>
+            )}
           </>
         )}
 
@@ -170,7 +172,7 @@ function buildAnalysis(summary: AiSummary | undefined, detail: HotspotItem['deta
   const fallbackTldr = summary?.tldr || summary?.what || detail.what || selectedCard?.summary || '选择一个热点后，这里会展示后端返回的舆情分析。';
   const fallbackFocus = summary?.why_hot || detail.why_hot || points[0] || '当前数据主要来自榜单、标题、摘要和相关卡片，暂不足以还原完整评论区分歧。';
   const fallbackRisk = summary?.risk || detail.risk || '需要结合原始链接、正文和评论区继续复核，避免把榜单热度误判为事实结论。';
-  const fallbackAdvice = summary?.opportunity || detail.opportunity || '先加入观察列表，持续监测相关来源和衍生词条变化。';
+  const advice = buildActionAdvice(summary?.action_advice);
 
   return {
     tldr: fallbackTldr,
@@ -189,12 +191,41 @@ function buildAnalysis(summary: AiSummary | undefined, detail: HotspotItem['deta
       secondaryRisks: nonEmptyList(summary?.impact_prediction?.secondary_risks, fallbackRisk ? [fallbackRisk] : []),
       uncertainty: summary?.impact_prediction?.uncertainty || '',
     },
-    advice: {
-      summary: summary?.action_advice?.summary || fallbackAdvice,
-      items: nonEmptyList(summary?.action_advice?.items, points.length > 0 ? points.slice(0, 3) : [fallbackAdvice]),
-      urgency: summary?.action_advice?.urgency || '',
-    },
+    advice,
   };
+}
+
+function buildActionAdvice(advice: AiSummary['action_advice']) {
+  if (!advice) return null;
+
+  const summary = String(advice.summary || '').trim();
+  const items = nonEmptyList(advice.items, []).filter(isUsefulAdvice);
+  const usefulSummary = isUsefulAdvice(summary) ? summary : '';
+
+  if (!usefulSummary && items.length === 0) return null;
+
+  return {
+    summary: usefulSummary,
+    items,
+    urgency: advice.urgency || '',
+  };
+}
+
+function isUsefulAdvice(value: string | undefined) {
+  const text = String(value || '').trim();
+  if (!text) return false;
+
+  const genericPatterns = [
+    '这是榜单/热搜信号',
+    '不一定对应单篇文章',
+    '来源：',
+    '后端分类',
+    '适合快速补足多平台热点覆盖',
+    '进入今日热卡或对应板块页',
+    '适合进入今日热卡',
+  ];
+
+  return !genericPatterns.some((pattern) => text.includes(pattern));
 }
 
 function nonEmptyList(primary: Array<string | undefined> | undefined, fallback: Array<string | undefined>) {

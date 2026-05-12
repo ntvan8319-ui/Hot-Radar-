@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useMemo, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {AlertTriangle, BarChart2, Layers, TrendingUp} from 'lucide-react';
 import {api} from './api/client';
 import HotspotDetailView from './components/HotspotDetailView';
@@ -32,25 +32,65 @@ export default function App() {
   const [isAgentCollapsed, setIsAgentCollapsed] = useState(false);
   const [status, setStatus] = useState<'idle' | 'loading' | 'refreshing'>('idle');
   const [detailLoading, setDetailLoading] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [healthLabel, setHealthLabel] = useState('检查中');
+  const detailRequestId = useRef(0);
 
   const loadDetail = useCallback(async (card: HotspotItem) => {
+    const requestId = detailRequestId.current + 1;
+    detailRequestId.current = requestId;
     setMode((currentMode) => (currentMode === 'search' ? 'search' : 'detail'));
-    setDetailLoading(true);
+    setSelectedDetail({card, related_cards: []});
+    setDetailLoading(false);
+    setAiLoading(true);
     setDetailError(null);
+
+    void api.cardDetail(card.id, {includeAi: true})
+      .then((detail) => {
+        if (detailRequestId.current !== requestId) return;
+        setSelectedDetail((current) => {
+          if (current?.card.id !== card.id) return current;
+          return {
+            ...current,
+            card: detail.card,
+            related_cards: detail.related_cards,
+            ai_summary: detail.ai_summary,
+            ai_meta: detail.ai_meta,
+            ai_prompt: detail.ai_prompt,
+          };
+        });
+      })
+      .catch(() => {
+        if (detailRequestId.current !== requestId) return;
+        setSelectedDetail((current) => current?.card.id === card.id ? {...current, ai_summary: undefined, ai_meta: {status: 'error'}} : current);
+      })
+      .finally(() => {
+        if (detailRequestId.current === requestId) setAiLoading(false);
+      });
+
     try {
-      const detail = await api.cardDetail(card.id);
-      setSelectedDetail(detail);
+      const detail = await api.cardDetail(card.id, {includeAi: false});
+      if (detailRequestId.current !== requestId) return;
+      setSelectedDetail((current) => {
+        if (current?.card.id !== card.id) return current;
+        return {
+          ...current,
+          card: detail.card,
+          related_cards: detail.related_cards,
+          ai_prompt: current.ai_prompt || detail.ai_prompt,
+        };
+      });
     } catch (requestError) {
+      if (detailRequestId.current !== requestId) return;
       setDetailError(getErrorMessage(requestError, '热点详情加载失败'));
       setSelectedDetail({
         card,
         related_cards: [],
       });
     } finally {
-      setDetailLoading(false);
+      if (detailRequestId.current === requestId) setDetailLoading(false);
     }
   }, []);
 
@@ -75,6 +115,7 @@ export default function App() {
         setMode('home');
       } else {
         setSelectedDetail(null);
+        setAiLoading(false);
       }
     } catch (requestError) {
       setHealthLabel('异常');
@@ -107,6 +148,7 @@ export default function App() {
         setMode('search');
       } else {
         setSelectedDetail(null);
+        setAiLoading(false);
       }
     } catch (requestError) {
       setError(getErrorMessage(requestError, '搜索失败'));
@@ -237,7 +279,7 @@ export default function App() {
         selectedCard={selectedCard}
         relatedCards={selectedDetail?.related_cards || []}
         mode={mode}
-        isLoading={detailLoading || isBusy}
+        isLoading={aiLoading || (isBusy && !selectedCard)}
         isCollapsed={isAgentCollapsed}
         onToggle={() => setIsAgentCollapsed((value) => !value)}
         onSelectRelated={loadDetail}
