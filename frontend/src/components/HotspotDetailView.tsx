@@ -1,4 +1,4 @@
-import {ExternalLink, FileText} from 'lucide-react';
+import {ExternalLink, FileText, Layers} from 'lucide-react';
 import {
   CATEGORY_LABELS,
   formatDateTime,
@@ -12,12 +12,13 @@ import {
 interface HotspotDetailViewProps {
   card?: HotspotItem;
   relatedCards: HotspotItem[];
+  contextCards?: HotspotItem[];
   isLoading: boolean;
   error?: string;
   onSelectRelated: (card: HotspotItem) => void;
 }
 
-export default function HotspotDetailView({card, isLoading, error}: HotspotDetailViewProps) {
+export default function HotspotDetailView({card, relatedCards, contextCards = [], isLoading, error, onSelectRelated}: HotspotDetailViewProps) {
   if (isLoading) {
     return (
       <section className="col-span-7 flex h-full items-center justify-center rounded-lg border border-border-subtle bg-surface-panel shadow-sm">
@@ -43,6 +44,8 @@ export default function HotspotDetailView({card, isLoading, error}: HotspotDetai
   }
 
   const detail = card.detail || {};
+  const supplementCards = buildSupplementCards(card, contextCards, relatedCards);
+  const sourceStats = buildSourceStats([card, ...supplementCards]);
 
   return (
     <section className="col-span-7 flex h-full flex-col overflow-hidden rounded-lg border border-border-subtle bg-surface-panel shadow-sm">
@@ -90,6 +93,55 @@ export default function HotspotDetailView({card, isLoading, error}: HotspotDetai
             <Signal label="来源排名" value={card.rank ? `#${card.rank}` : '暂无'} />
           </div>
         </section>
+
+        <section className="mt-4 rounded-lg border border-border-subtle bg-white p-5">
+          <div className="mb-4 flex items-center gap-2">
+            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary">
+              <Layers className="h-4 w-4 text-white" />
+            </div>
+            <div>
+              <h4 className="text-sm font-bold text-primary">板块热度补充</h4>
+              <p className="text-xs text-on-surface-variant">同一板块内的其它高热信号和来源覆盖</p>
+            </div>
+          </div>
+
+          {sourceStats.length > 0 && (
+            <div className="mb-4 flex flex-wrap gap-2">
+              {sourceStats.map((item) => (
+                <span key={item.source} className="rounded-full bg-surface px-2.5 py-1 text-[11px] font-semibold text-on-surface-variant">
+                  {getSourceLabel(item.source)} {item.count} 条
+                </span>
+              ))}
+            </div>
+          )}
+
+          {supplementCards.length === 0 ? (
+            <p className="rounded-md bg-surface px-3 py-3 text-sm text-on-surface-variant">
+              当前板块暂时只有这一条高热数据，后续采集到更多来源后会自动补充。
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {supplementCards.slice(0, 4).map((item, index) => (
+                <button
+                  key={item.id}
+                  className="rounded-md border border-border-subtle bg-surface px-3 py-3 text-left transition-colors hover:border-primary/50 hover:bg-primary/5"
+                  onClick={() => onSelectRelated(item)}
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-primary">#{index + 2}</span>
+                    <span className="rounded-full bg-secondary/10 px-2 py-0.5 text-[10px] font-bold text-secondary">
+                      {TYPE_LABELS[item.type]}
+                    </span>
+                  </div>
+                  <p className="line-clamp-2 text-sm font-semibold text-on-surface">{item.title}</p>
+                  <p className="mt-2 truncate text-[11px] text-on-surface-variant">
+                    {getSourceLabel(item.source)} · {getPrimaryMetric(item.metrics || {})} · 综合热度 {formatNumber(item.hot_score)}
+                  </p>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
     </section>
   );
@@ -102,4 +154,32 @@ function Signal({label, value}: {label: string; value: string}) {
       <p className="mt-1 truncate text-base font-bold text-on-surface">{value}</p>
     </div>
   );
+}
+
+function buildSupplementCards(card: HotspotItem, contextCards: HotspotItem[], relatedCards: HotspotItem[]) {
+  const merged = [...contextCards, ...relatedCards]
+    .filter((item) => item.id !== card.id)
+    .filter((item) => item.category === card.category || contextCards.some((contextItem) => contextItem.id === item.id));
+
+  const seen = new Set<string>();
+  return merged
+    .filter((item) => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    })
+    .sort((a, b) => b.hot_score - a.hot_score)
+    .slice(0, 6);
+}
+
+function buildSourceStats(cards: HotspotItem[]) {
+  const buckets = new Map<string, {source: string; count: number}>();
+
+  for (const card of cards) {
+    const bucket = buckets.get(card.source) || {source: card.source, count: 0};
+    bucket.count += 1;
+    buckets.set(card.source, bucket);
+  }
+
+  return [...buckets.values()].sort((a, b) => b.count - a.count).slice(0, 6);
 }

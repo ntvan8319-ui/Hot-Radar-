@@ -20,6 +20,15 @@ const NEWSNOW_SOURCES = [
   { id: "bilibili-hot-search", name: "B站热搜", defaultCategory: "entertainment", defaultType: "topic" },
   { id: "cls-hot", name: "财联社热门", defaultCategory: "finance", defaultType: "brief" },
   { id: "wallstreetcn-hot", name: "华尔街见闻", defaultCategory: "finance", defaultType: "article" },
+  { id: "36kr", name: "36氪", defaultCategory: "tech", defaultType: "article" },
+  { id: "36kr-quick", name: "36氪快讯", defaultCategory: "tech", defaultType: "brief" },
+  { id: "ithome", name: "IT之家", defaultCategory: "tech", defaultType: "article" },
+  { id: "juejin", name: "掘金", defaultCategory: "tech", defaultType: "discussion" },
+  { id: "v2ex", name: "V2EX", defaultCategory: "tech", defaultType: "discussion" },
+  { id: "cls", name: "财联社电报", defaultCategory: "finance", defaultType: "brief" },
+  { id: "wallstreetcn", name: "华尔街见闻", defaultCategory: "finance", defaultType: "article" },
+  { id: "xueqiu", name: "雪球", defaultCategory: "finance", defaultType: "topic" },
+  { id: "gelonghui", name: "格隆汇", defaultCategory: "finance", defaultType: "brief" },
 ];
 
 const AI_KEYWORDS = [

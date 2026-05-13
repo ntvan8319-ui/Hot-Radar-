@@ -1,4 +1,4 @@
-const PROMPT_VERSION = "2026-05-12.v2";
+const PROMPT_VERSION = "2026-05-12.v3";
 
 const OUTPUT_LANGUAGE = "zh-CN";
 
@@ -46,6 +46,7 @@ function buildHotspotDetailPrompt(card, relatedCards = []) {
       "目标：把右侧 AI 面板做成舆情分析工具，而不是普通摘要。",
       "请按四个模块输出：拨开迷雾、探针、关联追踪、落地建议。",
       "不要把榜单信号强行改写成文章。没有评论区或正文数据时，必须说明情绪与比例只能低置信推断，不能编造占比。",
+      "tldr/热点总结必须是 60 字以内的客观改写，不要直接复制长正文或整段摘要。",
       "",
       "当前热点卡片：",
       JSON.stringify(compactCard(card), null, 2),

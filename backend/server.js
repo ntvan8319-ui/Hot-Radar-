@@ -28,6 +28,19 @@ const { generateAiSummary } = require("./lib/ai");
 const PORT = Number(process.env.BACKEND_PORT || process.env.PORT || 8000);
 const CORS_ORIGIN = process.env.CORS_ORIGIN || "*";
 const INGEST_TOKEN = process.env.INGEST_TOKEN || "";
+const AUTO_COLLECT_ENABLED = parseBoolean(process.env.AUTO_COLLECT_ENABLED, true);
+const AUTO_COLLECT_INTERVAL_MINUTES = parsePositiveNumber(process.env.AUTO_COLLECT_INTERVAL_MINUTES, 15);
+const AUTO_COLLECT_INITIAL_DELAY_SECONDS = parsePositiveNumber(process.env.AUTO_COLLECT_INITIAL_DELAY_SECONDS, 10);
+const AUTO_COLLECT_LIMIT = parsePositiveNumber(process.env.AUTO_COLLECT_LIMIT, 15);
+
+const collectState = {
+  enabled: AUTO_COLLECT_ENABLED,
+  running: false,
+  last_started_at: null,
+  last_finished_at: null,
+  last_error: null,
+  last_result: null,
+};
 
 function createServer() {
   return http.createServer(async (req, res) => {
@@ -47,6 +60,7 @@ function createServer() {
           ok: true,
           service: "hot-radar-backend",
           time: new Date().toISOString(),
+          auto_collect: getAutoCollectStatus(),
         });
         return;
       }
@@ -181,24 +195,15 @@ function createServer() {
         }
 
         const body = await readJsonBody(req);
-        const collection = await collectSources({
+        const result = await runCollectJob({
           sourceIds: parseSourceIds(body.sources || body.source),
           newsnowSourceIds: parseSourceIds(body.newsnow_sources || body.newsnowSourceIds || body.newsnow_source),
           limit: body.limit,
+          dryRun: Boolean(body.dry_run),
+          reason: "manual-api",
         });
-        const existing = loadCards();
-        const merged = mergeCards(existing.cards, collection.cards);
-        const dryRun = Boolean(body.dry_run);
-        const saved = dryRun ? null : saveCards(merged.cards);
 
-        sendJson(res, 200, {
-          ok: collection.source_results.some((item) => item.ok),
-          dry_run: dryRun,
-          data_file: saved ? saved.filePath : existing.filePath,
-          collected_count: collection.cards.length,
-          merge: merged.stats,
-          source_results: collection.source_results,
-        });
+        sendJson(res, result.skipped ? 202 : 200, result);
         return;
       }
 
@@ -286,6 +291,136 @@ function shouldIncludeAi(value) {
   return !["0", "false", "no", "off"].includes(String(value).trim().toLowerCase());
 }
 
+async function runCollectJob(options = {}) {
+  if (collectState.running) {
+    return {
+      ok: false,
+      skipped: true,
+      reason: options.reason || "unknown",
+      message: "A collect job is already running.",
+      auto_collect: getAutoCollectStatus(),
+    };
+  }
+
+  const startedAt = new Date();
+  collectState.running = true;
+  collectState.last_started_at = startedAt.toISOString();
+  collectState.last_error = null;
+
+  const sourceIds = options.sourceIds && options.sourceIds.length > 0
+    ? options.sourceIds
+    : parseSourceIds(process.env.AUTO_COLLECT_SOURCES);
+  const newsnowSourceIds = options.newsnowSourceIds && options.newsnowSourceIds.length > 0
+    ? options.newsnowSourceIds
+    : parseSourceIds(process.env.AUTO_COLLECT_NEWSNOW_SOURCES);
+  const limit = parsePositiveNumber(options.limit, AUTO_COLLECT_LIMIT);
+  const dryRun = Boolean(options.dryRun);
+
+  try {
+    const collection = await collectSources({
+      sourceIds,
+      newsnowSourceIds,
+      limit,
+    });
+    const existing = loadCards();
+    const merged = mergeCards(existing.cards, collection.cards);
+    const saved = dryRun ? null : saveCards(merged.cards);
+    const finishedAt = new Date();
+    const result = {
+      ok: collection.source_results.some((item) => item.ok),
+      skipped: false,
+      reason: options.reason || "manual",
+      dry_run: dryRun,
+      data_file: saved ? saved.filePath : existing.filePath,
+      collected_count: collection.cards.length,
+      merge: merged.stats,
+      source_results: collection.source_results,
+      started_at: startedAt.toISOString(),
+      finished_at: finishedAt.toISOString(),
+      duration_ms: finishedAt.getTime() - startedAt.getTime(),
+    };
+
+    collectState.last_finished_at = finishedAt.toISOString();
+    collectState.last_result = {
+      ok: result.ok,
+      reason: result.reason,
+      collected_count: result.collected_count,
+      total: result.merge.total,
+      duration_ms: result.duration_ms,
+    };
+
+    return result;
+  } catch (error) {
+    const finishedAt = new Date();
+    collectState.last_finished_at = finishedAt.toISOString();
+    collectState.last_error = error.message;
+    throw error;
+  } finally {
+    collectState.running = false;
+  }
+}
+
+function startAutoCollector() {
+  if (!AUTO_COLLECT_ENABLED) {
+    console.log("hot-radar auto collect disabled");
+    return { stop() {} };
+  }
+
+  const intervalMs = Math.max(60_000, AUTO_COLLECT_INTERVAL_MINUTES * 60 * 1000);
+  const run = (reason) => {
+    runCollectJob({ reason })
+      .then((result) => {
+        if (result.skipped) {
+          console.log(`hot-radar auto collect skipped: ${result.message}`);
+          return;
+        }
+        console.log(`hot-radar auto collect finished: ${result.collected_count} cards, total ${result.merge.total}`);
+      })
+      .catch((error) => {
+        console.error(`hot-radar auto collect failed: ${error.message}`);
+      });
+  };
+
+  const initialTimer = setTimeout(() => run("startup-auto"), AUTO_COLLECT_INITIAL_DELAY_SECONDS * 1000);
+  const intervalTimer = setInterval(() => run("interval-auto"), intervalMs);
+
+  initialTimer.unref?.();
+  intervalTimer.unref?.();
+
+  console.log(`hot-radar auto collect enabled: every ${AUTO_COLLECT_INTERVAL_MINUTES} minutes, limit ${AUTO_COLLECT_LIMIT}`);
+
+  return {
+    stop() {
+      clearTimeout(initialTimer);
+      clearInterval(intervalTimer);
+    },
+  };
+}
+
+function getAutoCollectStatus() {
+  return {
+    enabled: AUTO_COLLECT_ENABLED,
+    running: collectState.running,
+    interval_minutes: AUTO_COLLECT_INTERVAL_MINUTES,
+    initial_delay_seconds: AUTO_COLLECT_INITIAL_DELAY_SECONDS,
+    limit: AUTO_COLLECT_LIMIT,
+    last_started_at: collectState.last_started_at,
+    last_finished_at: collectState.last_finished_at,
+    last_error: collectState.last_error,
+    last_result: collectState.last_result,
+  };
+}
+
+function parseBoolean(value, fallback) {
+  if (value === undefined || value === null || value === "") return fallback;
+  return ["1", "true", "yes", "on"].includes(String(value).trim().toLowerCase());
+}
+
+function parsePositiveNumber(value, fallback) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
 function buildCategoryDigests(cards, limit, audience) {
   return Object.keys(CATEGORY_LABELS)
     .map((category) => {
@@ -327,7 +462,8 @@ if (require.main === module) {
   const server = createServer();
   server.listen(PORT, () => {
     console.log(`hot-radar backend listening on http://localhost:${PORT}`);
+    startAutoCollector();
   });
 }
 
-module.exports = { createServer };
+module.exports = { createServer, getAutoCollectStatus, runCollectJob, startAutoCollector };

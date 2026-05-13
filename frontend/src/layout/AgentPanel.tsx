@@ -169,30 +169,161 @@ export default function AgentPanel({
 
 function buildAnalysis(summary: AiSummary | undefined, detail: HotspotItem['detail'], selectedCard?: HotspotItem) {
   const points = summary?.main_points || detail.main_points || [];
-  const fallbackTldr = summary?.tldr || summary?.what || detail.what || selectedCard?.summary || '选择一个热点后，这里会展示后端返回的舆情分析。';
-  const fallbackFocus = summary?.why_hot || detail.why_hot || points[0] || '当前数据主要来自榜单、标题、摘要和相关卡片，暂不足以还原完整评论区分歧。';
-  const fallbackRisk = summary?.risk || detail.risk || '需要结合原始链接、正文和评论区继续复核，避免把榜单热度误判为事实结论。';
+  const fallbackTldr = buildFallbackTldr(summary, detail, selectedCard);
+  const fallbackFocus = buildFallbackFocus(selectedCard, detail, points);
+  const fallbackRisk = buildFallbackImpact(selectedCard, detail);
   const advice = buildActionAdvice(summary?.action_advice);
+  const primaryEmotion = usefulPanelText(summary?.sentiment_focus?.primary_emotion || summary?.sentiment) || inferPrimaryEmotion(selectedCard);
+  const focus = usefulPanelText(summary?.sentiment_focus?.focus) || fallbackFocus;
+  const dataNote = usefulPanelText(summary?.sentiment_focus?.data_note) || buildDataNote(selectedCard, detail, summary);
 
   return {
     tldr: fallbackTldr,
     sentiment: {
-      primaryEmotion: summary?.sentiment_focus?.primary_emotion || summary?.sentiment || 'unknown',
-      focus: summary?.sentiment_focus?.focus || fallbackFocus,
+      primaryEmotion,
+      focus,
       opposingViews: summary?.sentiment_focus?.opposing_views || [],
-      dataNote: summary?.sentiment_focus?.data_note || (!summary?.sentiment_focus ? '缺少评论区或正文语料时，情绪判断仅作低置信参考。' : ''),
+      dataNote,
     },
     impact: {
-      summary: summary?.impact_prediction?.summary || fallbackRisk,
+      summary: usefulPanelText(summary?.impact_prediction?.summary) || fallbackRisk,
       affectedAreas: nonEmptyList(summary?.impact_prediction?.affected_areas, [
         selectedCard ? CATEGORY_LABELS[selectedCard.category] : '',
         selectedCard ? getSourceLabel(selectedCard.source) : '',
       ]),
-      secondaryRisks: nonEmptyList(summary?.impact_prediction?.secondary_risks, fallbackRisk ? [fallbackRisk] : []),
-      uncertainty: summary?.impact_prediction?.uncertainty || '',
+      secondaryRisks: nonEmptyList(summary?.impact_prediction?.secondary_risks, buildFallbackRisks(selectedCard, detail)),
+      uncertainty: usefulPanelText(summary?.impact_prediction?.uncertainty) || '',
     },
     advice,
   };
+}
+
+function buildFallbackTldr(summary: AiSummary | undefined, detail: HotspotItem['detail'], card?: HotspotItem) {
+  const candidates = [summary?.tldr, summary?.what, detail.what, card?.summary, card?.title];
+  const candidate = candidates.map((item) => usefulPanelText(item)).find(Boolean) || '选择一个热点后，这里会展示后端返回的舆情分析。';
+
+  if (candidate.length > 140 && card?.title) {
+    return `${clipText(card.title, 54)}正在${getSourceLabel(card.source)}热榜发酵，当前更适合作为热点信号跟踪。`;
+  }
+
+  return clipText(candidate, 120);
+}
+
+function buildFallbackFocus(card: HotspotItem | undefined, detail: HotspotItem['detail'], points: string[]) {
+  if (!card) return '请选择一个热点后查看争议线索。';
+
+  const title = clipText(card.title, 42);
+  const source = getSourceLabel(card.source);
+  const category = CATEGORY_LABELS[card.category];
+  const hasQuestionTone = /[?？吗何为何|如何|是否|合理|原因|怎么|为什么]/.test(card.title);
+  const hasInteractiveSignal = hasPositiveNumber(card.metrics.comments) || hasPositiveNumber(card.metrics.shares) || hasPositiveNumber(card.metrics.likes);
+
+  if (hasQuestionTone || card.type === 'qa') {
+    return `争议线索集中在“${title}”这个问题本身，适合继续核对事实依据、不同立场和后续影响。`;
+  }
+
+  if (hasInteractiveSignal) {
+    return `该热点已有可见互动指标，重点观察讨论是否围绕“${title}”继续分化或向其它平台扩散。`;
+  }
+
+  if (card.source === 'weibo' || card.source === 'baidu' || card.source === 'toutiao') {
+    return `这是${source}榜单信号，当前重点是确认事件事实、热度来源和跨平台扩散，不直接判断支持或反对比例。`;
+  }
+
+  if (points[0]) return clipText(points[0], 96);
+  if (detail.why_hot) return clipText(detail.why_hot, 96);
+
+  return `关注点主要落在${category}板块中的“${title}”，需要更多正文或评论样本才能判断真实争议。`;
+}
+
+function buildDataNote(card: HotspotItem | undefined, detail: HotspotItem['detail'], summary?: AiSummary) {
+  if (usefulPanelText(summary?.sentiment_focus?.data_note)) return String(summary?.sentiment_focus?.data_note);
+  if (!card) return '';
+
+  const hasTextAnchor = Boolean(getTextAnchor(card, detail));
+  const hasInteraction = hasPositiveNumber(card.metrics.comments) || hasPositiveNumber(card.metrics.shares) || hasPositiveNumber(card.metrics.likes);
+
+  if (hasInteraction) {
+    return '已使用公开互动指标辅助判断，但未抓取完整评论区；不输出情绪占比。';
+  }
+
+  if (hasTextAnchor) {
+    return '已使用标题、摘要和热榜描述作为文本锚点；未接入完整评论区，情绪仅作低置信线索。';
+  }
+
+  return '当前只有榜单、标题和热度数据，不能判断真实舆论立场，只展示关注点线索。';
+}
+
+function buildFallbackImpact(card: HotspotItem | undefined, detail: HotspotItem['detail']) {
+  const risk = usefulPanelText(detail.risk);
+  if (risk && !isGenericHotlistText(risk)) return clipText(risk, 120);
+  if (!card) return '需要结合原始链接、正文和评论区继续复核，避免把榜单热度误判为事实结论。';
+
+  const category = CATEGORY_LABELS[card.category];
+  const source = getSourceLabel(card.source);
+  return `短期影响主要体现在${category}板块关注度上升；是否外溢，需要继续观察${source}之外的相关报道和讨论。`;
+}
+
+function buildFallbackRisks(card: HotspotItem | undefined, detail: HotspotItem['detail']) {
+  const risks = [];
+  const risk = usefulPanelText(detail.risk);
+  if (risk && !isGenericHotlistText(risk)) risks.push(risk);
+
+  if (card) {
+    if (!getTextAnchor(card, detail)) risks.push('缺少正文或评论样本，情绪判断置信度有限。');
+    if (card.source === 'weibo' || card.source === 'douyin' || card.source === 'bilibili-hot-search') risks.push('平台榜单变化较快，需要复核原始链接。');
+    if (hasPositiveNumber(card.metrics.comments)) risks.push('评论互动已出现，后续可重点观察争议是否扩大。');
+  }
+
+  return risks.length > 0 ? risks : ['需要结合原始链接和更多平台信号继续复核。'];
+}
+
+function inferPrimaryEmotion(card?: HotspotItem) {
+  if (!card) return '观望';
+
+  const text = `${card.title} ${card.summary} ${card.tags.join(' ')}`.toLowerCase();
+  if (/通报|调查|曝光|偷拍|造谣|辟谣|道歉|处罚|封禁|争议|质疑|回应/.test(text)) return '质疑/关注';
+  if (/事故|地震|遇难|去世|病毒|灾|受伤|风险|危机/.test(text)) return '关切';
+  if (/cpi|通胀|股|基金|债|汇率|关税|涨停|下跌|暴涨|暴跌|并购/.test(text)) return '观望/焦虑';
+  if (/发布|首款|突破|ai|模型|机器人|机甲|芯片|开源/.test(text)) return '好奇/观望';
+  if (card.category === 'entertainment') return '吃瓜/好奇';
+  return '关注/观望';
+}
+
+function getTextAnchor(card: HotspotItem, detail: HotspotItem['detail']) {
+  const rawItem = isRecord(card.raw?.item) ? card.raw.item : null;
+  const extra = isRecord(rawItem?.extra) ? rawItem.extra : null;
+  return usefulPanelText(extra?.hover) || usefulPanelText(detail.what) || usefulPanelText(card.summary);
+}
+
+function usefulPanelText(value: unknown) {
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  if (!text) return '';
+  if (/^(unknown|none|null|暂无|未知|不确定)$/i.test(text)) return '';
+  return text;
+}
+
+function clipText(value: string, maxLength: number) {
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  if (text.length <= maxLength) return text;
+  return `${text.slice(0, maxLength - 1)}…`;
+}
+
+function hasPositiveNumber(value: unknown) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
+
+function isGenericHotlistText(value: string) {
+  return [
+    '榜单',
+    '热搜信号',
+    '第三方聚合源',
+    '不能直接等同全网舆情',
+  ].some((item) => value.includes(item));
 }
 
 function buildActionAdvice(advice: AiSummary['action_advice']) {

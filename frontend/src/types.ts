@@ -221,6 +221,13 @@ export const SOURCE_LABELS: Record<string, string> = {
   huxiu: '虎嗅',
   sspai: '少数派',
   douban: '豆瓣',
+  '36kr-quick': '36氪快讯',
+  ithome: 'IT之家',
+  juejin: '掘金',
+  v2ex: 'V2EX',
+  cls: '财联社电报',
+  xueqiu: '雪球',
+  gelonghui: '格隆汇',
   producthunt: 'Product Hunt',
 };
 

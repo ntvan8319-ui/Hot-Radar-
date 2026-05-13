@@ -164,3 +164,53 @@ AI_SUMMARY_CACHE_TTL_SECONDS=3600
 ```
 
 `AI_API_BASE_URL` 用来兼容 OpenAI-compatible 服务，例如 DeepSeek、通义千问兼容接口、OpenRouter 或你们后续自己的中转服务。
+
+## Backend Auto Collect Scheduler
+
+The backend now includes a built-in scheduler, so the repository itself owns the periodic update behavior.
+
+Default behavior when running `npm run dev`:
+
+```text
+AUTO_COLLECT_ENABLED=true
+AUTO_COLLECT_INTERVAL_MINUTES=15
+AUTO_COLLECT_INITIAL_DELAY_SECONDS=10
+AUTO_COLLECT_LIMIT=15
+```
+
+Meaning:
+
+- The server waits 10 seconds after startup, then runs one collect job.
+- It runs again every 15 minutes.
+- Each source is limited to 15 items by default.
+- If a previous collect job is still running, the next one is skipped.
+- Frontend refreshes only read cached backend data; they do not trigger a full collect.
+
+You can change this in `.env`:
+
+```text
+AUTO_COLLECT_ENABLED=true
+AUTO_COLLECT_INTERVAL_MINUTES=10
+AUTO_COLLECT_LIMIT=15
+```
+
+Disable it when you want manual-only updates:
+
+```text
+AUTO_COLLECT_ENABLED=false
+```
+
+Limit auto collection to selected adapters or NewsNow sources:
+
+```text
+AUTO_COLLECT_SOURCES=newsnow-hotlists
+AUTO_COLLECT_NEWSNOW_SOURCES=36kr,36kr-quick,ithome,cls,wallstreetcn,xueqiu
+```
+
+Check scheduler status through:
+
+```text
+GET /health
+```
+
+The `auto_collect` field reports whether the scheduler is enabled, whether a job is currently running, and the last collect result.
