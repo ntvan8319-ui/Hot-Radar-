@@ -18,19 +18,19 @@ export default function TopNavBar({onSearch, onRefresh, isRefreshing, currentQue
 
   return (
     <header className="fixed top-0 z-50 flex h-[var(--spacing-header-height)] w-full items-center justify-between border-b border-border-subtle bg-surface-panel px-6">
-      <div className="flex min-w-0 items-center gap-8">
+      <div className="flex min-w-0 items-center gap-6">
         <span className="whitespace-nowrap text-xl font-bold tracking-tight text-primary">热点雷达</span>
-        <form className="relative w-[min(520px,42vw)]" onSubmit={handleSubmit}>
-          <div className="flex items-center rounded-lg border border-outline-variant bg-surface-container px-4 py-2 transition-colors focus-within:border-primary">
-            <Search className="mr-2 h-5 w-5 flex-shrink-0 text-outline" />
+        <form className="relative w-[min(420px,34vw)]" onSubmit={handleSubmit}>
+          <div className="flex h-10 items-center rounded-full border border-outline-variant/80 bg-white px-3 shadow-sm transition-all focus-within:border-primary focus-within:bg-surface-container-lowest focus-within:shadow-md focus-within:ring-2 focus-within:ring-primary/10">
+            <Search className="mr-2 h-4 w-4 flex-shrink-0 text-outline" />
             <input
-              className="w-full border-none bg-transparent text-sm placeholder-on-surface-variant focus:outline-none"
+              className="min-w-0 flex-1 border-none bg-transparent text-sm placeholder-on-surface-variant focus:outline-none"
               placeholder="搜索热点、平台、标签或关键词"
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
-            <button className="ml-3 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-container" type="submit">
+            <button className="ml-2 h-7 rounded-full bg-primary px-3 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-primary-container" type="submit">
               搜索
             </button>
           </div>

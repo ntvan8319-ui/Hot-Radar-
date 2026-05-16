@@ -1,5 +1,14 @@
 import {Filter} from 'lucide-react';
-import {CATEGORY_LABELS, formatNumber, getPrimaryMetric, getSourceLabel, HotspotItem, TYPE_LABELS} from '../types';
+import SourceFilterButton from './SourceFilterButton';
+import {
+  CATEGORY_LABELS,
+  formatNumber,
+  getPrimaryMetric,
+  getSourceLabel,
+  HotspotItem,
+  SourceFilterOption,
+  TYPE_LABELS,
+} from '../types';
 
 interface RankingTableProps {
   cards: HotspotItem[];
@@ -12,7 +21,12 @@ interface RankingTableProps {
     count?: number;
   }>;
   activeTab?: string;
+  sourceOptions?: SourceFilterOption[];
+  selectedSource?: string;
+  isSourceMenuOpen?: boolean;
   onTabChange?: (tabId: string) => void;
+  onToggleSourceMenu?: () => void;
+  onSourceChange?: (source: string) => void;
   onSelect: (card: HotspotItem) => void;
 }
 
@@ -23,7 +37,12 @@ export default function RankingTable({
   emptyLabel,
   tabs,
   activeTab,
+  sourceOptions = [],
+  selectedSource = 'all',
+  isSourceMenuOpen = false,
   onTabChange,
+  onToggleSourceMenu,
+  onSourceChange,
   onSelect,
 }: RankingTableProps) {
   return (
@@ -31,9 +50,15 @@ export default function RankingTable({
       <div className="flex h-full max-h-[560px] flex-col rounded-lg border border-border-subtle bg-surface-panel shadow-sm">
         <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
           <h3 className="text-base font-semibold">{title}</h3>
-          <button aria-label="筛选" className="text-outline transition-colors hover:text-primary">
-            <Filter className="h-5 w-5" />
-          </button>
+          <SourceFilterButton
+            Icon={Filter}
+            options={sourceOptions}
+            selectedSource={selectedSource}
+            isOpen={isSourceMenuOpen}
+            ariaLabel="按来源筛选榜单"
+            onToggle={onToggleSourceMenu || (() => {})}
+            onSelect={onSourceChange || (() => {})}
+          />
         </div>
         {tabs && tabs.length > 0 && (
           <div className="hide-scrollbar flex gap-2 overflow-x-auto border-b border-border-subtle px-4 py-2">

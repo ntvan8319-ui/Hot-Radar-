@@ -4,8 +4,9 @@ import {api} from './api/client';
 import HotspotDetailView from './components/HotspotDetailView';
 import MetricCard from './components/MetricCard';
 import RankingTable from './components/RankingTable';
+import SourceFilterButton from './components/SourceFilterButton';
 import AgentPanel from './layout/AgentPanel';
-import SideNavBar from './layout/SideNavBar';
+import SideNavBar, {SidebarScope} from './layout/SideNavBar';
 import TopNavBar from './layout/TopNavBar';
 import {
   AiSummary,
@@ -15,12 +16,13 @@ import {
   HomeResponse,
   HotspotItem,
   SearchResponse,
+  SourceFilterOption,
   formatNumber,
   getSourceLabel,
 } from './types';
 
 type ViewMode = 'home' | 'search' | 'detail';
-type RankingScope = 'all' | ContentCategory;
+type RankingScope = SidebarScope;
 
 export default function App() {
   const [home, setHome] = useState<HomeResponse | null>(null);
@@ -30,13 +32,14 @@ export default function App() {
   const [searchResult, setSearchResult] = useState<SearchResponse | null>(null);
   const [mode, setMode] = useState<ViewMode>('home');
   const [rankingScope, setRankingScope] = useState<RankingScope>('all');
+  const [sourceFilter, setSourceFilter] = useState('all');
+  const [sourceMenuOpen, setSourceMenuOpen] = useState<'metric' | 'ranking' | null>(null);
   const [isAgentCollapsed, setIsAgentCollapsed] = useState(false);
   const [status, setStatus] = useState<'idle' | 'loading' | 'refreshing'>('idle');
   const [detailLoading, setDetailLoading] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
-  const [healthLabel, setHealthLabel] = useState('检查中');
   const detailRequestId = useRef(0);
 
   const loadDetail = useCallback(async (card: HotspotItem) => {
@@ -99,18 +102,18 @@ export default function App() {
     setStatus(intent);
     setError(null);
     try {
-      const [health, homeResponse, todayResponse] = await Promise.all([
-        api.health().catch(() => null),
+      const [homeResponse, todayResponse] = await Promise.all([
         api.home(),
         api.todayCards(),
       ]);
-      setHealthLabel(health?.ok ? '正常' : '未知');
       setHome(homeResponse);
       setCards(homeResponse.top_cards || []);
       setAllCards(todayResponse.cards || homeResponse.top_cards || []);
       setSearchResult(null);
       setMode('home');
       setRankingScope('all');
+      setSourceFilter('all');
+      setSourceMenuOpen(null);
 
       const firstCard = homeResponse.top_cards?.[0];
       if (firstCard) {
@@ -121,7 +124,6 @@ export default function App() {
         setAiLoading(false);
       }
     } catch (requestError) {
-      setHealthLabel('异常');
       setError(getErrorMessage(requestError, '首页数据加载失败'));
     } finally {
       setStatus('idle');
@@ -142,6 +144,8 @@ export default function App() {
     setError(null);
     setMode('search');
     setRankingScope('all');
+    setSourceFilter('all');
+    setSourceMenuOpen(null);
     try {
       const result = await api.search(query);
       setSearchResult(result);
@@ -171,28 +175,49 @@ export default function App() {
   const metrics = home?.metrics;
   const selectedCard = selectedDetail?.card;
   const aiSummary: AiSummary | undefined = searchResult?.ai_summary || selectedDetail?.ai_summary;
+  const agentRelatedCards = mode === 'search'
+    ? cards.filter((item) => item.id !== selectedCard?.id).slice(0, 8)
+    : selectedDetail?.related_cards || [];
   const isBusy = status === 'loading' || status === 'refreshing';
   const currentScopeCards = useMemo(() => {
     if (mode === 'search') return cards;
     if (rankingScope === 'all') return home?.top_cards || cards;
+    if (rankingScope === 'github') {
+      const githubCards = allCards.filter((item) => item.source === 'github');
+      return githubCards.length > 0 ? githubCards : (home?.top_cards || cards).filter((item) => item.source === 'github');
+    }
     const categoryCards = allCards.filter((item) => item.category === rankingScope);
     if (categoryCards.length > 0) return categoryCards;
     return home?.category_rankings.find((item) => item.category === rankingScope)?.top_cards || [];
   }, [allCards, cards, home?.category_rankings, home?.top_cards, mode, rankingScope]);
 
+  const sourceScopeCards = useMemo(() => {
+    if (mode === 'search') return cards;
+    if (rankingScope === 'all') return allCards.length > 0 ? allCards : home?.top_cards || cards;
+    if (rankingScope === 'github') return allCards.filter((item) => item.source === 'github');
+    return allCards.filter((item) => item.category === rankingScope);
+  }, [allCards, cards, home?.top_cards, mode, rankingScope]);
+
+  const sourceOptions = useMemo(() => buildSourceBuckets(sourceScopeCards), [sourceScopeCards]);
+  const selectedSourceBucket = useMemo(() => {
+    if (sourceFilter === 'all') return null;
+    return sourceOptions.find((item) => item.source === sourceFilter) || null;
+  }, [sourceFilter, sourceOptions]);
+
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {
       all: home?.top_cards?.length || cards.length || 0,
+      github: allCards.filter((item) => item.source === 'github').length,
     };
     for (const item of home?.category_rankings || []) {
       counts[item.category] = item.count;
     }
     return counts;
-  }, [cards.length, home?.category_rankings, home?.top_cards?.length]);
+  }, [allCards, cards.length, home?.category_rankings, home?.top_cards?.length]);
 
   const dashboardMetrics = useMemo(() => {
     const topCards = currentScopeCards;
-    const activeCategory = rankingScope === 'all'
+    const activeCategory = rankingScope === 'all' || rankingScope === 'github'
       ? null
       : home?.category_rankings.find((item) => item.category === rankingScope) || null;
     const categoryRankings = home?.category_rankings || [];
@@ -202,62 +227,85 @@ export default function App() {
     const topCardsHotScore = topCards.reduce((sum, item) => sum + item.hot_score, 0);
     const maxTopCardScore = topCards.reduce((max, item) => Math.max(max, item.hot_score), 0);
     const sourceBuckets = buildSourceBuckets(topCards);
-    const isScopedHome = mode !== 'search' && rankingScope !== 'all';
+    const isSearchMode = mode === 'search';
+    const isScopedHome = !isSearchMode && rankingScope !== 'all';
     const totalCards = isScopedHome
       ? pickPositiveNumber(activeCategory?.count, topCards.length)
+      : isSearchMode
+        ? pickPositiveNumber(searchResult?.total, topCards.length)
       : pickPositiveNumber(metrics?.total_cards, categoryTotal, topCards.length, cards.length);
     const totalHotScore = isScopedHome
       ? pickPositiveNumber(activeCategory?.hot_score, topCardsHotScore)
+      : isSearchMode
+        ? topCardsHotScore
       : pickPositiveNumber(metrics?.total_hot_score, categoryHotScore, topCardsHotScore);
 
     return {
       total_cards: totalCards,
       total_hot_score: totalHotScore,
       average_hot_score: pickPositiveNumber(
-        isScopedHome ? activeCategory?.average_hot_score : metrics?.average_hot_score,
+        isSearchMode
+          ? (totalCards > 0 ? topCardsHotScore / totalCards : 0)
+          : isScopedHome
+            ? activeCategory?.average_hot_score
+            : metrics?.average_hot_score,
         totalCards > 0 && totalHotScore > 0 ? totalHotScore / totalCards : 0,
       ),
-      max_hot_score: pickPositiveNumber(isScopedHome || mode === 'search' ? maxTopCardScore : metrics?.max_hot_score, maxTopCardScore),
+      max_hot_score: pickPositiveNumber(isScopedHome || isSearchMode ? maxTopCardScore : metrics?.max_hot_score, maxTopCardScore),
       categories: pickPositiveNumber(
-        isScopedHome ? 1 : metrics?.categories,
+        isSearchMode ? new Set(topCards.map((item) => item.category)).size : isScopedHome ? 1 : metrics?.categories,
         categoryRankings.length,
         new Set(topCards.map((item) => item.category)).size,
       ),
       sources: pickPositiveNumber(
-        isScopedHome ? sourceBuckets.length : metrics?.sources,
+        isScopedHome || isSearchMode ? sourceBuckets.length : metrics?.sources,
         sourceDistribution.length,
         new Set(topCards.map((item) => item.source)).size,
       ),
-      top_source: isScopedHome || mode === 'search' ? sourceBuckets[0] : sourceDistribution[0],
+      top_source: selectedSourceBucket || (isScopedHome || isSearchMode ? sourceBuckets[0] : sourceDistribution[0]),
     };
-  }, [cards, currentScopeCards, home?.category_rankings, home?.source_distribution, metrics, mode, rankingScope]);
+  }, [cards, currentScopeCards, home?.category_rankings, home?.source_distribution, metrics, mode, rankingScope, searchResult?.total, selectedSourceBucket]);
   const rankingCards = useMemo(() => {
-    return currentScopeCards;
-  }, [currentScopeCards]);
-  const rankingTitle = mode === 'search'
+    if (sourceFilter === 'all') return currentScopeCards;
+    return sortHotCards(sourceScopeCards.filter((item) => item.source === sourceFilter));
+  }, [currentScopeCards, sourceFilter, sourceScopeCards]);
+  const rankingTitleBase = mode === 'search'
     ? '搜索结果'
     : rankingScope === 'all'
-      ? '综合热点 TOP 10'
-      : `${CATEGORY_LABELS[rankingScope]}热点全部排序`;
+      ? sourceFilter === 'all' ? '综合热点 TOP 10' : '综合热点来源排序'
+      : rankingScope === 'github'
+        ? 'GitHub 开源热点排序'
+        : `${CATEGORY_LABELS[rankingScope]}热点全部排序`;
+  const rankingTitle = sourceFilter === 'all'
+    ? rankingTitleBase
+    : `${rankingTitleBase} · ${getSourceLabel(sourceFilter)}`;
   const pageTitle = mode === 'search' && searchResult
     ? `搜索结果：${searchResult.query}`
     : rankingScope === 'all'
       ? '今日热点总览'
-      : `${CATEGORY_LABELS[rankingScope]}热点总览`;
+      : rankingScope === 'github'
+        ? 'GitHub 开源热点总览'
+        : `${CATEGORY_LABELS[rankingScope]}热点总览`;
   const pageSubtitle = mode === 'search'
     ? `返回 ${cards.length} 条相关热点，摘要仅基于当前搜索结果。`
     : rankingScope === 'all'
       ? '按后端统一 hot_score 排序，展示跨平台综合热点。'
-      : `当前只看${CATEGORY_LABELS[rankingScope]}板块，排序、指标和补充信息都围绕该板块。`;
+      : rankingScope === 'github'
+        ? '当前只看 GitHub 开源热点，按热度排序。'
+        : `当前只看${CATEGORY_LABELS[rankingScope]}板块，排序、指标和补充信息都围绕该板块。`;
 
   const handleScopeChange = useCallback((scope: RankingScope) => {
     setMode('home');
     setSearchResult(null);
     setRankingScope(scope);
+    setSourceFilter('all');
+    setSourceMenuOpen(null);
 
     const nextCards = scope === 'all'
       ? home?.top_cards || cards
-      : allCards.filter((item) => item.category === scope);
+      : scope === 'github'
+        ? allCards.filter((item) => item.source === 'github')
+        : allCards.filter((item) => item.category === scope);
 
     if (nextCards[0]) {
       void loadDetail(nextCards[0]).then(() => setMode('home'));
@@ -266,6 +314,22 @@ export default function App() {
       setAiLoading(false);
     }
   }, [allCards, cards, home?.top_cards, loadDetail]);
+
+  const handleSourceFilterChange = useCallback((source: string) => {
+    setSourceFilter(source);
+    setSourceMenuOpen(null);
+
+    const nextCards = source === 'all'
+      ? currentScopeCards
+      : sortHotCards(sourceScopeCards.filter((item) => item.source === source));
+
+    if (nextCards[0]) {
+      void loadDetail(nextCards[0]).then(() => setMode(mode === 'search' ? 'search' : 'home'));
+    } else {
+      setSelectedDetail(null);
+      setAiLoading(false);
+    }
+  }, [currentScopeCards, loadDetail, mode, sourceScopeCards]);
 
   const metricCards = useMemo(() => [
     {
@@ -301,8 +365,20 @@ export default function App() {
       Icon: BarChart2,
       iconColorClass: 'text-trend-up',
       barsThemeClass: 'bg-trend-up',
+      action: (
+        <SourceFilterButton
+          Icon={BarChart2}
+          options={sourceOptions}
+          selectedSource={sourceFilter}
+          isOpen={sourceMenuOpen === 'metric'}
+          align="right"
+          ariaLabel="选择来源贡献"
+          onToggle={() => setSourceMenuOpen((value) => value === 'metric' ? null : 'metric')}
+          onSelect={handleSourceFilterChange}
+        />
+      ),
     },
-  ], [dashboardMetrics, selectedCard]);
+  ], [dashboardMetrics, handleSourceFilterChange, selectedCard, sourceFilter, sourceMenuOpen, sourceOptions]);
 
   return (
     <div className="min-h-screen bg-background-main font-sans text-on-surface">
@@ -313,8 +389,6 @@ export default function App() {
         currentQuery={searchResult?.query}
       />
       <SideNavBar
-        healthLabel={healthLabel}
-        apiBaseUrl={api.baseUrl}
         activeScope={rankingScope}
         categoryCounts={categoryCounts}
         onScopeChange={handleScopeChange}
@@ -322,7 +396,7 @@ export default function App() {
       <AgentPanel
         summary={aiSummary}
         selectedCard={selectedCard}
-        relatedCards={selectedDetail?.related_cards || []}
+        relatedCards={agentRelatedCards}
         mode={mode}
         isLoading={aiLoading || (isBusy && !selectedCard)}
         isCollapsed={isAgentCollapsed}
@@ -348,7 +422,6 @@ export default function App() {
             <h1 className="text-xl font-bold tracking-tight">
               {pageTitle}
             </h1>
-            <p className="mt-1 text-sm text-on-surface-variant">{pageSubtitle}</p>
           </div>
           {status === 'refreshing' && <span className="text-xs font-semibold text-primary">正在刷新...</span>}
         </div>
@@ -366,7 +439,12 @@ export default function App() {
             cards={rankingCards}
             selectedId={selectedCard?.id}
             title={rankingTitle}
-            emptyLabel={isBusy ? '正在读取后端数据...' : '暂无热点数据'}
+            emptyLabel={isBusy ? '正在读取后端数据...' : sourceFilter === 'all' ? '暂无热点数据' : '暂无该来源热点数据'}
+            sourceOptions={sourceOptions}
+            selectedSource={sourceFilter}
+            isSourceMenuOpen={sourceMenuOpen === 'ranking'}
+            onToggleSourceMenu={() => setSourceMenuOpen((value) => value === 'ranking' ? null : 'ranking')}
+            onSourceChange={handleSourceFilterChange}
             onSelect={loadDetail}
           />
         </div>
@@ -389,7 +467,15 @@ function pickPositiveNumber(...values: Array<number | null | undefined>): number
   return 0;
 }
 
-function buildSourceBuckets(cards: HotspotItem[]) {
+function sortHotCards(cards: HotspotItem[]): HotspotItem[] {
+  return [...cards].sort((a, b) => {
+    const scoreDiff = b.hot_score - a.hot_score;
+    if (scoreDiff !== 0) return scoreDiff;
+    return new Date(b.published_at).getTime() - new Date(a.published_at).getTime();
+  });
+}
+
+function buildSourceBuckets(cards: HotspotItem[]): SourceFilterOption[] {
   const totalHotScore = cards.reduce((sum, card) => sum + card.hot_score, 0);
   const buckets = new Map<string, {source: string; count: number; hot_score: number; percentage: number}>();
 

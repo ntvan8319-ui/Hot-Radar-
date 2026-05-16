@@ -1,16 +1,16 @@
-import {Bot, BriefcaseBusiness, Clapperboard, Cpu, Globe2, LayoutDashboard, Sparkles} from 'lucide-react';
+import {Bot, BriefcaseBusiness, Clapperboard, Cpu, Github, Globe2, LayoutDashboard, Mail} from 'lucide-react';
 import {CATEGORY_LABELS, ContentCategory} from '../types';
 
+export type SidebarScope = 'all' | ContentCategory | 'github';
+
 interface SideNavBarProps {
-  healthLabel: string;
-  apiBaseUrl: string;
-  activeScope: 'all' | ContentCategory;
+  activeScope: SidebarScope;
   categoryCounts: Record<string, number>;
-  onScopeChange: (scope: 'all' | ContentCategory) => void;
+  onScopeChange: (scope: SidebarScope) => void;
 }
 
 const scopeItems: Array<{
-  id: 'all' | ContentCategory;
+  id: SidebarScope;
   label: string;
   icon: typeof LayoutDashboard;
 }> = [
@@ -20,19 +20,21 @@ const scopeItems: Array<{
   {id: 'society', label: CATEGORY_LABELS.society, icon: Globe2},
   {id: 'entertainment', label: CATEGORY_LABELS.entertainment, icon: Clapperboard},
   {id: 'ai', label: CATEGORY_LABELS.ai, icon: Bot},
+  {id: 'github', label: 'GitHub 开源', icon: Github},
 ];
 
-export default function SideNavBar({healthLabel, apiBaseUrl, activeScope, categoryCounts, onScopeChange}: SideNavBarProps) {
+export default function SideNavBar({activeScope, categoryCounts, onScopeChange}: SideNavBarProps) {
   return (
     <aside className="fixed bottom-0 left-0 top-[var(--spacing-header-height)] z-40 flex w-[var(--spacing-sidebar-width)] flex-col border-r border-border-subtle bg-surface p-4">
       <nav className="space-y-1">
         {scopeItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeScope === item.id;
-          const count = item.id === 'all' ? categoryCounts.all : categoryCounts[item.id];
+          const count = categoryCounts[item.id] || 0;
+
           return (
             <button
-              key={item.label}
+              key={item.id}
               className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-all ${
                 isActive
                   ? 'bg-primary-container font-semibold text-on-primary-container'
@@ -43,23 +45,29 @@ export default function SideNavBar({healthLabel, apiBaseUrl, activeScope, catego
               <Icon className="h-5 w-5" />
               <span className="min-w-0 flex-1 text-sm">{item.label}</span>
               <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${isActive ? 'bg-white/25' : 'bg-surface-container'}`}>
-                {count || 0}
+                {count}
               </span>
             </button>
           );
         })}
       </nav>
 
-      <div className="mt-auto rounded-lg border border-outline-variant/40 bg-surface-container p-3">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-primary">系统状态</span>
-          <span className="h-2 w-2 rounded-full bg-trend-up" />
+      <div className="mt-auto rounded-lg border border-primary/15 bg-primary/5 p-3">
+        <div className="mb-2 flex items-center gap-2">
+          <div className="flex h-6 w-6 items-center justify-center rounded-md bg-white text-primary shadow-sm">
+            <Mail className="h-3.5 w-3.5" />
+          </div>
+          <span className="text-[11px] font-bold tracking-wider text-primary">建议反馈</span>
         </div>
-        <p className="break-all text-[11px] leading-relaxed text-on-surface-variant">
-          后端：{healthLabel}
-          <br />
-          API：{apiBaseUrl}
+        <p className="text-[11px] leading-relaxed text-on-surface-variant">
+          如果您有功能建议或使用反馈，欢迎发送邮件：
         </p>
+        <a
+          className="mt-2 block break-all text-[11px] font-semibold text-primary transition-colors hover:text-primary-container"
+          href="mailto:lsh3262828502@163.com"
+        >
+          lsh3262828502@163.com
+        </a>
       </div>
     </aside>
   );

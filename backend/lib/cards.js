@@ -458,6 +458,245 @@ function round(value, digits = 2) {
   return Number(Number(value || 0).toFixed(digits));
 }
 
+function searchCardsV2(cards, query, limit = 20) {
+  const trimmed = String(query || "").trim();
+  const boundedLimit = normalizeSearchLimit(limit, 20, 100);
+  const sorted = sortCards(cards);
+
+  if (!trimmed) {
+    const results = sorted.slice(0, boundedLimit);
+    return {
+      total: sorted.length,
+      cards: results,
+      ...buildSearchAggregateV2("", results),
+    };
+  }
+
+  const terms = tokenizeSearchQuery(trimmed);
+  const ranked = cards
+    .map((card) => ({
+      card,
+      score: relevanceScoreV2(card, terms, trimmed),
+    }))
+    .filter((item) => item.score > 0)
+    .sort((a, b) => {
+      const scoreDiff = b.score - a.score;
+      if (scoreDiff !== 0) return scoreDiff;
+      const hotDiff = b.card.hot_score - a.card.hot_score;
+      if (hotDiff !== 0) return hotDiff;
+      return new Date(b.card.published_at).getTime() - new Date(a.card.published_at).getTime();
+    })
+    .map((item) => item.card);
+
+  const results = ranked.slice(0, boundedLimit);
+
+  return {
+    total: ranked.length,
+    cards: results,
+    ...buildSearchAggregateV2(trimmed, results),
+  };
+}
+
+function buildSearchAggregateV2(query, cards) {
+  return {
+    top_cards: cards.slice(0, 10),
+    source_coverage: buildSearchCoverage(cards, "source"),
+    category_coverage: buildSearchCoverage(cards, "category", CATEGORY_LABELS),
+    type_coverage: buildSearchCoverage(cards, "type", TYPE_LABELS),
+    related_queries: buildRelatedQueries(query, cards),
+    ranking: {
+      scope: "collected_cards",
+      strategy: "keyword_relevance + hot_score + recency",
+      signals: ["title", "summary", "tags", "detail", "source", "category", "type", "hot_score", "published_at"],
+    },
+    ai_summary: buildSearchSummaryV2(query, cards),
+  };
+}
+
+function buildSearchCoverage(cards, field, labels = {}) {
+  const totalHotScore = cards.reduce((sum, card) => sum + card.hot_score, 0);
+  const groups = groupBy(cards, (card) => card[field] || "unknown");
+
+  return Object.entries(groups)
+    .map(([key, group]) => {
+      const hotScore = group.reduce((sum, card) => sum + card.hot_score, 0);
+      return {
+        [field]: key,
+        label: labels[key] || key,
+        count: group.length,
+        hot_score: round(hotScore),
+        percentage: totalHotScore > 0 ? round((hotScore / totalHotScore) * 100) : 0,
+      };
+    })
+    .sort((a, b) => b.hot_score - a.hot_score);
+}
+
+function buildRelatedQueries(query, cards) {
+  const queryText = String(query || "").toLowerCase();
+  const counts = new Map();
+
+  for (const card of cards) {
+    for (const tag of card.tags || []) {
+      const value = String(tag || "").trim();
+      if (!value || queryText.includes(value.toLowerCase())) continue;
+      counts.set(value, (counts.get(value) || 0) + 2);
+    }
+
+    for (const value of [card.source, card.category, card.type]) {
+      const text = String(value || "").trim();
+      if (!text || queryText.includes(text.toLowerCase())) continue;
+      counts.set(text, (counts.get(text) || 0) + 1);
+    }
+  }
+
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "zh-CN"))
+    .slice(0, 8)
+    .map(([value]) => value);
+}
+
+function buildSearchSummaryV2(query, cards) {
+  if (cards.length === 0) {
+    return {
+      tldr: query ? `暂未在已采集热点中找到“${query}”的直接结果。` : "暂无可展示的热点结果。",
+      what: query ? `暂未在已采集热点中找到“${query}”的直接结果。` : "暂无可展示的热点结果。",
+      why_hot: "",
+      main_points: ["第一版搜索只检索后端已经采集入库的热点卡片。"],
+      risk: "没有命中不代表全网没有相关信息，只代表当前采集池里暂无直接结果。",
+      sentiment_focus: {
+        primary_emotion: "unknown",
+        focus: "当前结果不足，无法判断舆论焦点。",
+        opposing_views: [],
+        data_note: "搜索范围仅限已采集卡片。",
+        confidence: "low",
+      },
+      impact_prediction: {
+        summary: "暂无足够结果判断影响面。",
+        affected_areas: [],
+        secondary_risks: ["可能需要补充采集更多来源后再判断。"],
+        uncertainty: "当前只基于已采集热点池。",
+      },
+      recommended_card_ids: [],
+      confidence: "low",
+    };
+  }
+
+  const categoryLabels = [...new Set(cards.map((card) => CATEGORY_LABELS[card.category] || card.category))];
+  const typeLabels = [...new Set(cards.map((card) => TYPE_LABELS[card.type] || card.type))];
+  const sources = [...new Set(cards.map((card) => card.source))];
+  const top = cards[0];
+
+  return {
+    tldr: query
+      ? `“${query}”在已采集热点中命中 ${cards.length} 条，最高相关结果是“${top.title}”。`
+      : `当前返回 ${cards.length} 条热度较高的热点卡片。`,
+    what: query
+      ? `围绕“${query}”共找到 ${cards.length} 条相关热点，覆盖 ${categoryLabels.join("、")}。`
+      : `当前返回 ${cards.length} 条热度较高的热点卡片。`,
+    why_hot: `最高相关结果是“${top.title}”，来源 ${top.source}，hot_score 为 ${round(top.hot_score)}。`,
+    main_points: [
+      `内容类型包括：${typeLabels.join("、")}。`,
+      `相关来源包括：${sources.join("、")}。`,
+      "结果已按关键词相关度、热点分和发布时间重新排序。",
+    ],
+    risk: "搜索结果只来自当前已采集热点池，不代表全网完整舆情。",
+    sentiment_focus: {
+      primary_emotion: "待判断",
+      focus: query
+        ? `当前焦点集中在“${query}”相关结果中热度最高和来源覆盖最多的卡片。`
+        : "当前为默认热点返回，尚未形成明确搜索焦点。",
+      opposing_views: [],
+      data_note: "第一版搜索不抓取评论区；情绪和争议只能基于标题、摘要、标签、来源和热度做低置信判断。",
+      confidence: cards.length >= 5 ? "medium" : "low",
+    },
+    impact_prediction: {
+      summary: `命中结果主要分布在 ${categoryLabels.join("、")}，可优先观察这些板块的后续变化。`,
+      affected_areas: categoryLabels.slice(0, 5),
+      secondary_risks: ["结果池可能遗漏未采集平台的相关讨论。"],
+      uncertainty: "需要结合后续自动采集结果继续观察。",
+    },
+    recommended_card_ids: cards.slice(0, 5).map((card) => card.id),
+    confidence: cards.length >= 5 ? "medium" : "low",
+  };
+}
+
+function tokenizeSearchQuery(input) {
+  const text = String(input || "").toLowerCase().trim();
+  const terms = text
+    .split(/[\s,，。；;、|/\\]+/)
+    .map((term) => term.trim())
+    .filter(Boolean);
+
+  if (/[\u4e00-\u9fff]/.test(text) && text.length >= 3) {
+    for (let index = 0; index < text.length - 1; index += 1) {
+      const chunk = text.slice(index, index + 2).trim();
+      if (chunk && !terms.includes(chunk)) terms.push(chunk);
+    }
+  }
+
+  if (text && !terms.includes(text)) terms.unshift(text);
+  return terms;
+}
+
+function relevanceScoreV2(card, terms, rawQuery) {
+  const fields = {
+    title: card.title,
+    summary: card.summary,
+    source: card.source,
+    category: card.category,
+    type: card.type,
+    tags: card.tags.join(" "),
+    detail: JSON.stringify(card.detail || {}),
+  };
+
+  const weights = {
+    title: 16,
+    summary: 8,
+    tags: 7,
+    detail: 4,
+    source: 2,
+    category: 2,
+    type: 2,
+  };
+
+  let score = 0;
+  const query = String(rawQuery || "").toLowerCase();
+
+  for (const [field, value] of Object.entries(fields)) {
+    const normalized = String(value || "").toLowerCase();
+    if (!normalized) continue;
+    if (query && normalized.includes(query)) score += weights[field] * 2;
+    for (const term of terms) {
+      if (normalized.includes(term)) score += weights[field];
+    }
+  }
+
+  if (score <= 0) return 0;
+  return score + hotScoreBoost(card) + recencyBoost(card);
+}
+
+function hotScoreBoost(card) {
+  const score = Number(card.hot_score || 0);
+  if (!Number.isFinite(score) || score <= 0) return 0;
+  return Math.min(score / 20, 8);
+}
+
+function recencyBoost(card, now = Date.now()) {
+  const timestamp = new Date(card.published_at).getTime();
+  if (!Number.isFinite(timestamp)) return 0;
+  const ageHours = Math.max(0, (now - timestamp) / (60 * 60 * 1000));
+  if (ageHours <= 6) return 3;
+  if (ageHours <= 24) return 2;
+  if (ageHours <= 72) return 1;
+  return 0;
+}
+
+function normalizeSearchLimit(value, fallback, max) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) return fallback;
+  return Math.min(Math.floor(parsed), max);
+}
+
 module.exports = {
   VALID_TYPES,
   VALID_CATEGORIES,
@@ -473,7 +712,7 @@ module.exports = {
   limitCards,
   sortCards,
   buildHome,
-  searchCards,
+  searchCards: searchCardsV2,
   getCardsDataPath,
   getWritableCardsPath,
 };

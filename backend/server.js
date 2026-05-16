@@ -227,10 +227,18 @@ function createServer() {
           return;
         }
 
-        const { cards, filePath } = saveCards(payload);
+        const replaceMode = shouldReplaceIngest(body);
+        const existing = replaceMode ? null : loadCards();
+        const merged = replaceMode ? null : mergeCards(existing.cards, payload);
+        const nextCards = replaceMode ? payload : merged.cards;
+        const { cards, filePath } = saveCards(nextCards);
+
         sendJson(res, 200, {
           ok: true,
+          mode: replaceMode ? "replace" : "merge",
+          incoming_count: payload.length,
           count: cards.length,
+          merge: replaceMode ? undefined : merged.stats,
           data_file: filePath,
         });
         return;
@@ -289,6 +297,11 @@ function parseSourceIds(value) {
 function shouldIncludeAi(value) {
   if (value === null || value === undefined) return true;
   return !["0", "false", "no", "off"].includes(String(value).trim().toLowerCase());
+}
+
+function shouldReplaceIngest(body) {
+  if (!body || Array.isArray(body)) return false;
+  return body.replace === true || String(body.mode || "").trim().toLowerCase() === "replace";
 }
 
 async function runCollectJob(options = {}) {

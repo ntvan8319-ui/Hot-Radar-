@@ -88,7 +88,12 @@ test("searchCards finds related cards and builds a summary", () => {
   const result = searchCards(cards, "DeepSeek", 10);
 
   assert.equal(result.cards.length, 1);
+  assert.equal(result.total, 1);
   assert.equal(result.cards[0].id, "github:sample");
+  assert.equal(result.top_cards[0].id, "github:sample");
+  assert.equal(result.source_coverage[0].source, "github");
+  assert.equal(result.category_coverage[0].category, "ai");
+  assert.equal(result.ranking.scope, "collected_cards");
   assert.ok(result.ai_summary.what.includes("DeepSeek"));
 });
 

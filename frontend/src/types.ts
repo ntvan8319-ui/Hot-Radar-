@@ -76,6 +76,10 @@ export interface SourceDistribution {
   percentage: number;
 }
 
+export interface SourceFilterOption extends SourceDistribution {
+  label?: string;
+}
+
 export interface TrendPoint {
   time: string;
   count: number;
@@ -145,7 +149,30 @@ export interface CardDetailResponse {
 
 export interface SearchResponse {
   query: string;
+  total: number;
   cards: HotspotItem[];
+  top_cards?: HotspotItem[];
+  source_coverage?: SourceDistribution[];
+  category_coverage?: Array<{
+    category: ContentCategory;
+    label?: string;
+    count: number;
+    hot_score: number;
+    percentage: number;
+  }>;
+  type_coverage?: Array<{
+    type: ContentType;
+    label?: string;
+    count: number;
+    hot_score: number;
+    percentage: number;
+  }>;
+  related_queries?: string[];
+  ranking?: {
+    scope: 'collected_cards';
+    strategy: string;
+    signals: string[];
+  };
   ai_summary: AiSummary;
   ai_prompt?: unknown;
 }
@@ -212,8 +239,13 @@ export const SOURCE_LABELS: Record<string, string> = {
   wallstreetcn: '华尔街见闻',
   'wallstreetcn-hot': '华尔街见闻',
   github: 'GitHub',
+  'openai-blog': 'OpenAI',
+  'anthropic-blog': 'Anthropic',
+  'google-ai-blog': 'Google AI',
   huggingface: 'Hugging Face',
   'hacker-news': 'Hacker News',
+  'semantic-scholar': 'Semantic Scholar',
+  openalex: 'OpenAlex',
   arxiv: 'arXiv',
   eastmoney: '东方财富',
   'sina-finance': '新浪财经',
@@ -231,10 +263,43 @@ export const SOURCE_LABELS: Record<string, string> = {
   producthunt: 'Product Hunt',
 };
 
+const EXTERNAL_ONLY_SOURCES = new Set([
+  'arxiv',
+  'github',
+  'huggingface',
+  'hacker-news',
+  'producthunt',
+  'reddit',
+  'x',
+  'twitter',
+  'openai-blog',
+  'anthropic-blog',
+  'google-ai-blog',
+  'openalex',
+  'semantic-scholar',
+]);
+
 export function getSourceLabel(source: string | null | undefined): string {
   const key = String(source || '').trim();
   if (!key) return '未知来源';
   return SOURCE_LABELS[key] || key;
+}
+
+export function shouldShowOriginalLink(card: HotspotItem | null | undefined): boolean {
+  if (!card?.url) return false;
+
+  const raw = card.raw || {};
+  const detail = card.detail || {};
+  const source = String(card.source || '').trim().toLowerCase();
+  const originRegion = String(raw.origin_region || detail.origin_region || '').trim().toLowerCase();
+  const language = String(raw.language || detail.language || '').trim().toLowerCase();
+
+  if (raw.hide_original_url === true || detail.hide_original_url === true) return false;
+  if (originRegion === 'global' || originRegion === 'foreign' || originRegion === 'overseas') return false;
+  if (language && language !== 'zh' && language !== 'zh-cn') return false;
+  if (EXTERNAL_ONLY_SOURCES.has(source)) return false;
+
+  return true;
 }
 
 export function formatNumber(value: number | null | undefined): string {

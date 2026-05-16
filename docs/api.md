@@ -505,3 +505,40 @@ AI_SUMMARY_CACHE_TTL_SECONDS=3600
 | 搜索检索和 AI 摘要生成 | 搜索框输入和结果页展示 |
 
 前端可以做轻量筛选和排序，但跨平台核心排序以后端 `hot_score` 为准。
+
+## 2026-05-15 搜索框聚合第一版约定
+
+第一版搜索框不是聊天框，也不是全网实时搜索。它只检索后端已经采集入库的 `Card` 数据，然后按以下信号重新排序：
+
+- 关键词相关度：标题、摘要、标签、详情、来源、分类、类型。
+- 热度：`hot_score`。
+- 新鲜度：`published_at`。
+
+`GET /api/search?q=关键词` 返回结构扩展为：
+
+```json
+{
+  "query": "小米",
+  "total": 18,
+  "cards": [],
+  "top_cards": [],
+  "source_coverage": [],
+  "category_coverage": [],
+  "type_coverage": [],
+  "related_queries": [],
+  "ranking": {
+    "scope": "collected_cards",
+    "strategy": "keyword_relevance + hot_score + recency",
+    "signals": ["title", "summary", "tags", "detail", "source", "category", "type", "hot_score", "published_at"]
+  },
+  "ai_summary": {},
+  "ai_prompt": {}
+}
+```
+
+前端展示原则：
+
+- 搜索结果页仍然使用统一 `Card` 卡片，不新增另一套数据结构。
+- 页面文案要说明“结果来自已采集热点池”，避免用户误解为全网搜索。
+- 右侧 AI 面板只基于当前搜索结果做聚合总结，不自由回答用户问题。
+- 搜索命中为空时，提示“当前采集池暂无直接结果”，不要说全网没有。

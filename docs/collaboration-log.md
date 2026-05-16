@@ -124,3 +124,56 @@ npm run build
 ```
 
 All passed.
+
+## 2026-05-15
+
+### Search Aggregation V1
+
+- Confirmed product boundary: the search box is hotspot aggregation search, not a chatbot.
+- First version searches only cards already collected into the backend card pool.
+- Backend search ranking now combines keyword relevance, `hot_score`, and recency.
+- `GET /api/search` now returns search metadata for frontend aggregation views:
+  - `total`
+  - `top_cards`
+  - `source_coverage`
+  - `category_coverage`
+  - `type_coverage`
+  - `related_queries`
+  - `ranking`
+- Search AI summary remains grounded in returned cards only.
+- Frontend search mode uses the search result set for the AI panel related-card list.
+
+## 2026-05-16
+
+### Tokyo Node / Domestic Backend Split
+
+- Decided that the Tokyo server should only collect overseas AI/tech signals and push normalized cards to the domestic backend.
+- The domestic backend remains the only API used by the frontend.
+- Translation and AI summaries should run on the domestic backend, because the Xiaomi/MiMo China-side API is expected to be more stable from the domestic server.
+- Added `edge/tokyo-node/` as the future deployment folder for the Tokyo collector node.
+- Added `edge/tokyo-node/collect-and-push.js` as the first multi-source collector bridge for Tokyo deployment.
+- Added source adapters in Tokyo node for:
+  - Hacker News
+  - GitHub
+  - Hugging Face
+  - Product Hunt (token-gated)
+  - OpenAI/Anthropic/Google AI official news feeds
+  - OpenAlex
+  - Semantic Scholar
+- Kept `edge/tokyo-node/push-cards.js` for file-only push workflows.
+- Collector bridge posts normalized cards to domestic `POST /api/ingest/cards` with `INGEST_TOKEN`.
+- Overseas cards should mark `raw.origin_region="global"`, `raw.language="en"`, and `raw.hide_original_url=true`.
+- The frontend now hides the `鍘熸枃` button for overseas/external sources and shows source attribution instead.
+
+### Later Update: Board UX + Source Filtering
+
+- Left navigation was adjusted to section-first usage: `综合总榜 / 财经 / 科技 / 社会 / 娱乐 / AI / GitHub 开源`.
+- Added source filtering in ranking modules:
+  - source contribution card can switch by source
+  - ranking table can switch by source in both global and section pages
+- Reduced low-value helper text in main panel and optimized search bar visual weight.
+- Bottom-left helper area was changed to a feedback card with contact email: `lsh3262828502@163.com`.
+- Current behavior target:
+  - domestic and overseas cards can coexist in one board
+  - overseas cards can hide `原文` jump using `raw.hide_original_url`
+  - AI analysis content is rendered in the right-side AI panel.

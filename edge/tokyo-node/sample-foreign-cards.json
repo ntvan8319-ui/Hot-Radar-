@@ -1,0 +1,32 @@
+[
+  {
+    "id": "hacker-news:example-ai-topic",
+    "type": "discussion",
+    "category": "ai",
+    "source": "hacker-news",
+    "title": "海外 AI 热点示例",
+    "summary": "东京节点采集到海外英文热点后，国内后端负责翻译和总结，这里只保留来源归属。",
+    "url": "https://news.ycombinator.com/",
+    "published_at": "2026-05-16T00:00:00.000Z",
+    "rank": 1,
+    "hot_score": 80,
+    "metrics": {
+      "hot": 80,
+      "comments": null,
+      "views": null,
+      "likes": null,
+      "shares": null
+    },
+    "tags": ["AI", "海外来源"],
+    "detail": {
+      "what": "海外 AI 热点示例。",
+      "why_hot": "用于验证东京节点到国内后端的入库链路。"
+    },
+    "raw": {
+      "origin_region": "global",
+      "language": "en",
+      "hide_original_url": true,
+      "source_url": "https://news.ycombinator.com/"
+    }
+  }
+]
